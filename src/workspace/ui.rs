@@ -230,6 +230,9 @@ pub fn draw(f: &mut Frame, a: &mut App) {
             "repo" | "tree" | "file" | "branches" | "tags" | "about" | "readme"
         );
     match r.width {
+        _ if a.garden().is_some() && a.pos > 0 && (inner.height < 24 || a.full) && a.focus == 1 => {
+            timeline(f, a, inner)
+        }
         _ if a.page.kind == "hub" && a.garden().is_some() && a.focus != 2 => {
             garden_ui::draw(f, a, inner, a.garden().unwrap())
         }
@@ -270,11 +273,21 @@ pub fn draw(f: &mut Frame, a: &mut App) {
     let hint = match a.focus {
         0 => "Enter select   j/k move   : commands   ? help   q quit",
         2 => "j/k scroll   i links & images   Esc back   ? help   q quit",
+        _ if a.garden().is_some() && a.pos == 0 && r.width < 72 => {
+            "←→ week ↑↓ day  w full  Y year  Enter day"
+        }
         _ if a.garden().is_some() && a.pos == 0 => {
             "←→ week   ↑↓ day   Y year   w expand   Enter activity   j workspace   r refresh   h menu   ? help"
         }
         _ if a.garden().is_some() => {
             "j/k select   Enter open   k return to garden   h menu   : commands   q quit"
+        }
+        _ if r.width < 72 && matches!(a.page.kind.as_str(), "tree" | "branches" | "tags") => {
+            "Enter open   Esc parent   B branch   / filter"
+        }
+        _ if r.width < 72 && a.page.kind == "repo" => "Enter open   B branch   g Git   L LazyGit",
+        _ if r.width < 72 && projects::catalog(&a.page.kind) => {
+            "Enter open   S search   F favorites   R recent"
         }
         _ if a.page.kind == "repo" => {
             "Enter open   B branch   g Alpaca   L LazyGit   v LazyVim   c clone   f favorite   Esc back"

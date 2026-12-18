@@ -527,6 +527,14 @@ async fn run(d: &mut Desk<'_>, store: &Store) -> Result<()> {
         }
         let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
         if d.job.is_some() {
+            if (ctrl && key.code == K::Char('c')) || key.code == K::Char('q') {
+                d.note = "Finishing Git operation before closing…".into();
+                terminal.draw(|f| ui::draw(f, d))?;
+                if let Some(job) = d.job.take() {
+                    let _ = job.await;
+                }
+                break;
+            }
             continue;
         }
         if ctrl && key.code == K::Char('c') {

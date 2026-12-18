@@ -45,6 +45,10 @@ async fn command(path: &Path, args: &[impl AsRef<OsStr>], patch: bool) -> Reply<
             "maintenance.auto=false",
             "-c",
             "gc.auto=0",
+            "-c",
+            "http.lowSpeedLimit=1",
+            "-c",
+            "http.lowSpeedTime=45",
         ])
         .args(args)
         .env("GIT_TERMINAL_PROMPT", "0")
@@ -94,18 +98,15 @@ pub struct File {
 impl File {
     pub fn label(&self) -> String {
         let display = |p: &OsString| {
-            p.to_string_lossy()
-                .chars()
-                .flat_map(|c| {
-                    if c.is_control() {
-                        c.escape_default().to_string()
-                    } else {
-                        c.to_string()
-                    }
-                    .chars()
-                    .collect::<Vec<_>>()
-                })
-                .collect::<String>()
+            let mut out = String::new();
+            for c in p.to_string_lossy().chars() {
+                if c.is_control() {
+                    out.extend(c.escape_default())
+                } else {
+                    out.push(c)
+                }
+            }
+            out
         };
         let name = display(&self.path);
         if let Some(old) = &self.old {
@@ -399,4 +400,21 @@ pub async fn remote(p: &Path, label: &str) -> Reply<Plan> {
     Plan::new(label, preview, argv)
         .guard(p, args(&["status", "--porcelain=v2", "-z", "--branch"]))
         .await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn nul_paths_and_both_sides() {
+        let raw=b"# branch.oid (initial)\0# branch.head trunk\0# branch.ab +3 -2\0# stash 1\01 MM N... 100644 100644 100644 abc abc spaced file\02 R. N... 100644 100644 100644 abc abc R100 new\0old\0? :[g]*\xff\0";
+        let s = parse_status(raw).unwrap();
+        assert!(s.head.is_empty());
+        assert_eq!((s.ahead, s.behind, s.stash), (3, 2, 1));
+        assert_eq!(s.files.len(), 4);
+        assert_eq!(s.files[0].path, "spaced file");
+        assert_eq!(s.files[1].paths().count(), 2);
+        assert_eq!(s.files[2].group, 1);
+        assert_eq!(s.files[3].path.clone().into_vec(), b":[g]*\xff");
+    }
 }

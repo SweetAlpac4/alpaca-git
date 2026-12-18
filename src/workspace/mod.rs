@@ -302,10 +302,32 @@ impl App {
                 }
             }
         }
-        if matches!(
-            self.page.kind.as_str(),
-            "local" | "recent" | "tracked" | "favorites"
-        ) {
+        if matches!(self.page.kind.as_str(), "local" | "recent" | "favorites") {
+            let tx = self.tx.clone();
+            let target = self.page.clone();
+            let mut cards = self.cards.clone();
+            let paths = if target.kind == "favorites" {
+                self.store.paths()
+            } else {
+                vec![]
+            };
+            self.job = Some(tokio::spawn(async move {
+                if target.kind == "favorites" {
+                    cards = projects::annotate(paths, cards).await
+                } else {
+                    for item in &mut cards {
+                        let path = PathBuf::from(&item.next.path);
+                        item.meta =
+                            tokio::task::spawn_blocking(move || projects::local_summary(&path))
+                                .await
+                                .unwrap_or_default();
+                    }
+                }
+                let _ = tx.send(Message::Loaded(generation, target, Ok(cards)));
+            }));
+            return;
+        }
+        if self.page.kind == "tracked" {
             return;
         }
         let cached = (self.offline || !self.api.account.is_empty() || self.page.kind == "hub")
@@ -382,12 +404,15 @@ impl App {
                 self.job = None;
                 match result {
                     Ok(mut list) => {
-                        self.status = if self.warning.is_empty() {
+                        self.status = if matches!(t.kind.as_str(), "local" | "recent" | "favorites")
+                        {
+                            String::new()
+                        } else if self.warning.is_empty() {
                             "Connected".into()
                         } else {
                             format!("Connected · public · {}", self.warning)
                         };
-                        if (!self.api.account.is_empty() || t.kind == "hub")
+                        if !self.api.account.is_empty()
                             && self
                                 .store
                                 .save_page(self.viewer(), &self.page_key(), &list)
@@ -635,7 +660,13 @@ impl App {
         match k {
             K::Char('R') if projects::catalog(page) => return Ok(Some(Target::new("recent"))),
             K::Char('B') if projects::detail(page) => {
-                return Ok(Some(Target::new("branches").repo(&self.page.repo)));
+                let mut dest = Target::new("branches").repo(&self.page.repo);
+                dest.reference = self
+                    .cards
+                    .first()
+                    .and_then(|item| item.project.as_ref())
+                    .map_or_else(|| self.page.reference.clone(), |p| p.branch.clone());
+                return Ok(Some(dest));
             }
             K::Char('i') => {
                 if self.reader.doc.links.is_empty() {
@@ -745,6 +776,19 @@ impl App {
             K::Char('?') => self.dialog("Help"),
             K::Char(':') => self.dialog("Commands"),
             K::Char('/') => self.dialog("Search"),
+            K::Char('r')
+                if page == "hub"
+                    && self.api.account.is_empty()
+                    && !self.checking
+                    && !self.offline =>
+            {
+                self.checking = true;
+                self.refresh();
+                let tx = self.tx.clone();
+                tokio::spawn(async move {
+                    let _ = tx.send(Message::Identity(api::identity().await));
+                });
+            }
             K::Char('r') => self.refresh(),
             K::Enter => {
                 if self.focus == 0 {

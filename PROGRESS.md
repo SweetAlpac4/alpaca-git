@@ -89,3 +89,6 @@ Repos 0d44f40. Tanggal kalender dipakai apa adanya dan query detail memakai 00:0
 
 ### Markdown dan gambar
 Garden 66bf1d7. Parser pulldown-cmark, ansi-to-tui dan bat diintegrasikan untuk dokumen terpilih. Berkas lisensi ada di licenses/. Capture langsung Ghostty memverifikasi README berwarna serta gambar PNG yang diminta melalui i lalu Enter dari repo privat (kitten icat). Uji 11 unit Rust dan kedua tes tmux workspace dan local_git lulus. Perbandingan 370 tanggal menemukan 366 nilai persis sama dan semua level warna sama. Empat perbedaan kecil diperiksa ulang melalui empat permintaan harian GraphQL dan cocok dengan kalender GraphQL, termasuk bila rentang eksplisit UTC. Tetap ikuti GraphQL autentik.
+
+### Regresi lintas modul
+e5768f8 renderer dan dependensi terkunci. Tambah pemeriksaan status worktree di worker, pemilihan ref, kalender bertingkat di split sempit, dan tes path non-UTF-8, rename serta staged dan unstaged bersamaan. Uji markdown, batas tahun, cache offline, submenu repo, cabang topic/new, README, OSC 8, file Rust di 46 kolom dan return dari LazyGit. Tes Git yang menulis hanya menyentuh repo sementara dan remote bare sementara. Snapshot Feed sebelum sesi terdahulu bertanggal 22.20 tidak lagi cocok dengan database bertanggal 22.48 sebelum redesign. Validasi terhadap salinan database aktif tetap lulus dan tidak ada pemulihan data lama.

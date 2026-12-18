@@ -191,7 +191,7 @@ impl Store {
             .map(|p| {
                 Item::new(
                     p.file_name().unwrap_or_default().to_string_lossy(),
-                    projects::local_summary(p),
+                    "Local worktree",
                     p.display().to_string(),
                     Target::new("git").path(p.to_string_lossy()),
                 )

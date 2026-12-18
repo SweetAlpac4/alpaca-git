@@ -22,6 +22,22 @@ elif a[:2] == ['api','-X'] or a[:2] == ['auth','switch']:
     if a[0]=='auth': (home/'user').write_text(a[-1])
 elif a[1].startswith('user/repos'):
     print('[{"full_name":"cat/work","description":"PRIVATE-BODY"}]')
+elif a[1]=='repos/cat/work':
+    print(json.dumps(dict(full_name='cat/work',description='Project guide',visibility='public',default_branch='main',language='Rust',forks_count=3,stargazers_count=11,updated_at='2026-12-16T00:00:00Z')))
+elif a[1].startswith('repos/cat/work/commits?'):
+    print(json.dumps([dict(sha='1234567890',commit=dict(author=dict(name='Cat',date='2026-12-16T12:30:00Z'),message='Display the selected branch'))]))
+elif a[1].startswith('repos/cat/work/branches?'):
+    print('[{"name":"topic/new","commit":{"sha":"fedcba"}}]')
+elif a[1]=='repos/cat/work/contents/?ref=topic%2Fnew':
+    print('[{"name":"src","type":"dir","path":"src"}]')
+elif a[1]=='repos/cat/work/contents/src?ref=topic%2Fnew':
+    print('[{"name":"sample.rs","type":"file","path":"src/sample.rs"}]')
+elif a[1]=='repos/cat/work/contents/src/sample.rs?ref=topic%2Fnew':
+    print('{"name":"sample.rs","content":"Zm4gbWFpbigpIHt9Cg=="}')
+elif a[1]=='repos/cat/work/readme?ref=main':
+    import base64
+    text='# Overview\n\n**A guide**\n\n- [x] Task\n\n[Website](https://example.org)'
+    print(json.dumps(dict(name='README.md',content=base64.b64encode(text.encode()).decode())))
 elif a[1].endswith('/issues/42'):
     print(json.dumps(dict(title='Review widgets',number=42,user={'login':'cat'},state='open',
           body='Sample text',repository_url='https://api.github.com/repos/cat/test')))
@@ -93,6 +109,31 @@ def run(home):
     config.write_text('username="other"')
     start('repos','--offline')
     assert 'cat/work' not in see('No items')
+    quit_app()
+    start("repos","--repo","cat/work")
+    see("Latest commit")
+    see("12345678")
+    press("j","Enter")
+    contents=see("A guide")
+    assert "**" not in contents and "☑" in contents
+    press("i")
+    see("Open link")
+    press("Escape")
+    see("A guide")
+    press("B")
+    see("topic/new")
+    press("Enter")
+    see("Latest commit")
+    see("topic/new")
+    press("Enter")
+    see("src")
+    press("Enter")
+    see("sample.rs")
+    tm("resize-window","-x","46","-y","19")
+    press("Enter")
+    see("fn main()")
+    press("Escape")
+    see("src")
     quit_app()
     start("issues","--repo","cat/test", draft="Title\nDescription")
     body=confirm('n','repos/cat/test/issues','POST')

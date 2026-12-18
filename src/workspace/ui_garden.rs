@@ -17,6 +17,46 @@ fn chart(f: &mut Frame, r: Rect, a: &App, g: &garden::Garden) {
     let week = (selected + pad) / 7;
     let step = if r.width as usize >= n * 2 + 5 { 2 } else { 1 };
     let visible = ((r.width as usize - 5) / step).min(n);
+    // Two days per cell on short split panes when expanding the calendar.
+    if a.full && visible < n && (r.height as usize) < n.div_ceil(visible) * 9 - 1 {
+        let columns = r.width as usize - 1;
+        let bands = n.div_ceil(columns);
+        let available = (r.height as usize / 5).max(1);
+        let from = (week / columns + 1).saturating_sub(available);
+        for band in from..(from + available).min(bands) {
+            let first = band * columns;
+            let y = ((band - from) * 5) as u16;
+            let date = g.first() + Duration::days((first * 7).saturating_sub(pad) as i64);
+            line(
+                f,
+                r,
+                y,
+                Line::styled(date.format("%d %b %Y").to_string(), c("muted")),
+            );
+            for day in 0..4 {
+                let mut spans = Vec::new();
+                for j in first..(first + columns).min(n) {
+                    let color = |offset: usize| {
+                        if offset == 7 {
+                            return c("card");
+                        }
+                        let Some(i) = (j * 7 + offset).checked_sub(pad) else {
+                            return c("card");
+                        };
+                        if i == selected {
+                            return c("pink");
+                        }
+                        g.cells
+                            .get(i)
+                            .map_or(c("card"), |v| GREEN[(v.2 as usize).min(4)])
+                    };
+                    spans.push(Span::styled("▀", color(day * 2)).bg(color(day * 2 + 1)))
+                }
+                line(f, r, y + day as u16 + 1, Line::from(spans))
+            }
+        }
+        return;
+    }
     let bands = if a.full {
         ((r.height as usize + 1) / 9)
             .max(1)
@@ -31,10 +71,13 @@ fn chart(f: &mut Frame, r: Rect, a: &App, g: &garden::Garden) {
         let first = start + visible * band;
         let mut month = String::from("     ");
         let mut last = 0;
-        for j in 0..visible {
+        for j in 0..visible.min(n - first) {
             let i = (first + j) * 7;
             let date = g.first() + Duration::days(i as i64 - pad as i64);
-            if (date.day() <= 7 || j == 0) && j * step >= last && j * step + 3 <= visible * step {
+            if (date.day() <= 7 || j == 0)
+                && (last == 0 || j * step > last)
+                && j * step + 3 <= visible * step
+            {
                 month.push_str(&" ".repeat(j * step - last));
                 month.push_str(&date.format("%b").to_string());
                 last = j * step + 3;
@@ -55,10 +98,7 @@ fn chart(f: &mut Frame, r: Rect, a: &App, g: &garden::Garden) {
                     if i == selected {
                         Span::styled("◆", c("pink")).bold()
                     } else {
-                        Span::styled(
-                            if step == 1 { "█" } else { "■" },
-                            GREEN[(*level as usize).min(4)],
-                        )
+                        Span::styled("■", GREEN[(*level as usize).min(4)])
                     }
                 } else {
                     Span::raw(" ")
@@ -185,7 +225,11 @@ pub(super) fn draw(f: &mut Frame, a: &App, r: Rect, g: &garden::Garden) {
     } else {
         format!("Year {}", g.year)
     };
-    let streak = format!("Streak {current}d   Longest {best}d");
+    let streak = if g.year == 0 || g.year == Local::now().year() as u64 {
+        format!("Streak {current}d   Longest {best}d")
+    } else {
+        format!("Longest {best}d")
+    };
     let narrow = inner.width < 68;
     line(
         f,
