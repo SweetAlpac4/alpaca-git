@@ -2,6 +2,7 @@ mod api;
 mod local;
 mod read;
 mod ui;
+mod write;
 use crate::{Result, config::Config};
 use crossterm::event::{Event, EventStream, KeyCode as K, KeyEventKind, KeyModifiers};
 use futures_core::Stream;
@@ -68,6 +69,7 @@ impl Item {
     }
 }
 enum Message {
+    Sent(api::Reply<bool>),
     Identity(api::Reply<String>),
     Loaded(Target, api::Reply<Vec<Item>>),
 }
@@ -92,6 +94,11 @@ struct App {
     dialog: String,
     input: String,
     query: String,
+    pending: Option<write::Plan>,
+    sending: bool,
+    watch: Option<tokio::time::Instant>,
+    period: u64,
+    confirm_scroll: u16,
     quit: bool,
 }
 impl App {
@@ -107,6 +114,7 @@ impl App {
         }
     }
     fn enter(&mut self, page: Target) {
+        self.watch = None;
         if self.page != page {
             self.history.push((self.page.clone(), self.pos));
             self.page = page;
@@ -254,6 +262,28 @@ impl App {
     }
     fn message(&mut self, m: Message) {
         match m {
+            Message::Sent(outcome) => {
+                self.sending = false;
+                match outcome {
+                    Ok(true) => {
+                        self.history.clear();
+                        self.api.account.clear();
+                        self.side = 0;
+                        self.page = Target::new("hub");
+                        self.pos = 0;
+                        self.checking = true;
+                        self.refresh();
+                        let tx = self.tx.clone();
+                        tokio::spawn(async move {
+                            let _ = tx.send(Message::Identity(api::identity().await));
+                        });
+                    }
+                    Ok(false) => {
+                        self.status = "Done · r refresh".into();
+                    }
+                    Err(e) => self.status = e,
+                }
+            }
             Message::Identity(id) => {
                 self.checking = false;
                 self.api.account = id.unwrap_or_default();
@@ -264,6 +294,18 @@ impl App {
                 match result {
                     Ok(mut list) => {
                         self.status = "Connected".into();
+                        if self.watch.is_some() {
+                            if list.iter().any(|i| {
+                                i.meta.contains("in_progress")
+                                    || i.meta.contains("queued")
+                                    || i.meta.contains("waiting")
+                            }) {
+                                self.status = format!("Watching · {}s · w stop", self.period);
+                            } else {
+                                self.watch = None;
+                                self.status = "Monitor stopped · no active job".into()
+                            }
+                        }
                         if t.kind == "hub" {
                             list.extend(self.home())
                         }
@@ -289,6 +331,7 @@ impl App {
         self.first = self.first.min(self.pos)
     }
     fn back(&mut self) {
+        self.watch = None;
         if self.focus != 1 {
             self.focus = 1
         } else if !self.query.is_empty() {
@@ -311,6 +354,10 @@ impl App {
     fn submit(&mut self) -> Result<Option<Target>> {
         let v = self.input.trim().to_string();
         match self.dialog.as_str() {
+            "Switch gh account" => {
+                self.dialog.clear();
+                return Ok(Some(Target::new("proposal").path("Switch account")));
+            }
             "Track owner/repo#number" => {
                 let target = read::tracked(&v).ok_or("Expected owner/repo#number")?;
                 self.store.mark("track", &read::issue_key(&target))?;
@@ -362,6 +409,34 @@ impl App {
         }
     }
     fn key(&mut self, k: K) -> Result<Option<Target>> {
+        if self.sending {
+            return Ok(None);
+        }
+        if self.pending.is_some() {
+            match k {
+                K::Esc | K::Char('n') => {
+                    self.pending = None;
+                    self.status = "Cancelled".into()
+                }
+                K::Char('j') | K::Down => {
+                    self.confirm_scroll = self.confirm_scroll.saturating_add(1)
+                }
+                K::Char('k') | K::Up => self.confirm_scroll = self.confirm_scroll.saturating_sub(1),
+                K::Char('y') => {
+                    let Some(plan) = self.pending.take() else {
+                        return Ok(None);
+                    };
+                    self.sending = true;
+                    self.status = "Executing confirmed action…".into();
+                    let tx = self.tx.clone();
+                    tokio::spawn(async move {
+                        let _ = tx.send(Message::Sent(plan.send().await));
+                    });
+                }
+                _ => {}
+            }
+            return Ok(None);
+        }
         if !self.dialog.is_empty() {
             match k {
                 K::Esc => self.dialog.clear(),
@@ -378,7 +453,47 @@ impl App {
             }
             return Ok(None);
         }
+        let page = self.page.kind.as_str();
+        let action = match (page, k) {
+            ("issues", K::Char('n')) => "New issue",
+            ("prs", K::Char('n')) => "New PR",
+            ("issue" | "pr", K::Char('c')) => "Comment",
+            ("issue", K::Char('e')) => "Edit issue",
+            ("issue", K::Char('X')) => "Close",
+            ("issue", K::Char('U')) => "Reopen",
+            ("pr", K::Char('V')) => "Review",
+            ("pr", K::Char('M')) => "Merge",
+            ("pr", K::Char('C')) => "Checkout",
+            ("runs", K::Char('d')) => "Dispatch",
+            ("run", K::Char('X')) => "Cancel run",
+            ("run", K::Char('R')) => "Rerun failed",
+            ("artifacts" | "releases", K::Char('D')) => "Download",
+            ("inbox", K::Char('m')) => "Mark read",
+            ("repo" | "repos" | "find" | "favorites" | "stars", K::Char('c')) => "Clone",
+            _ => "",
+        };
+        if !action.is_empty() {
+            if self.job.is_some() {
+                return Err("Wait until the target loads".into());
+            }
+            self.watch = None;
+            return Ok(Some(Target::new("proposal").path(action)));
+        }
         match k {
+            K::Char('A') => self.dialog("Switch gh account"),
+            K::Char('b') if matches!(page, "readme" | "file" | "files") => {
+                return Ok(Some(Target::new("source")));
+            }
+            K::Char('w') if matches!(page, "run" | "job") && !self.offline => {
+                if self.watch.is_some() {
+                    self.watch = None;
+                    self.status = "Monitor stopped".into()
+                } else {
+                    self.period = 10;
+                    self.watch = Some(tokio::time::Instant::now() + Duration::from_secs(10));
+                    self.status = "Watching · w stop".into()
+                }
+            }
             K::Char('q') => self.quit = true,
             K::Esc => self.back(),
             K::Tab => self.focus = (self.focus + 1) % 3,
@@ -480,6 +595,11 @@ impl App {
     }
     fn external(&mut self, t: Target) -> Result<()> {
         match t.kind.as_str() {
+            "proposal" => {
+                self.confirm_scroll = 0;
+                self.pending = Some(write::Plan::build(self, &t.path)?);
+            }
+            "source" => write::source(self)?,
             "feed" => {
                 let mut cmd = Command::new(sibling("alpaca-feed")?);
                 if self.offline {
@@ -607,6 +727,11 @@ pub fn launch() -> Result<()> {
             dialog: String::new(),
             input: String::new(),
             query: String::new(),
+            pending: None,
+            sending: false,
+            watch: None,
+            period: 10,
+            confirm_scroll: 0,
             quit: false,
         };
         a.page = initial.unwrap_or_else(|| a.module(side));
@@ -627,7 +752,12 @@ async fn run(a: &mut App, mut rx: mpsc::UnboundedReceiver<Message>) -> Result<()
     let mut input = EventStream::new();
     while !a.quit {
         terminal.draw(|f| ui::draw(f, a))?;
+        let deadline = a.watch.unwrap_or_else(tokio::time::Instant::now);
         let cmd = tokio::select! {
+        _=tokio::time::sleep_until(deadline),if a.watch.is_some()&&a.job.is_none()=>{
+            a.period=(a.period*2).min(60);
+            a.watch=Some(tokio::time::Instant::now()+Duration::from_secs(a.period));a.refresh();continue;
+        },
         Some(m)=rx.recv()=>{a.message(m);continue},
         ev=poll_fn(|cx|std::pin::Pin::new(&mut input).poll_next(cx))=>match ev.transpose()?{
         None=>break,Some(Event::Key(k)) if k.kind!=KeyEventKind::Release=>{
@@ -636,7 +766,10 @@ async fn run(a: &mut App, mut rx: mpsc::UnboundedReceiver<Message>) -> Result<()
         },_=>None}
         };
         if let Some(t) = cmd {
-            if matches!(t.kind.as_str(), "git" | "vim" | "feed") {
+            if matches!(
+                t.kind.as_str(),
+                "git" | "vim" | "feed" | "proposal" | "source"
+            ) {
                 drop(input);
                 ratatui::restore();
                 let r = a.external(t);

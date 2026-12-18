@@ -54,3 +54,6 @@ Inspeksi ~/backup di 7d25254, main bersih dua commit lokal di atas origin. git s
 
 ### Phase 2 · workspace baca
 Fondasi bc20fe3. Modul baca menambahkan heatmap 32 minggu dari contributionsCollection, pemuatan ringkasan melalui kartu Review, repositori, README, pohon, file, rilis, branch, tag, commit, issue, PR, checks, komentar, Actions dan Inbox. Uji langsung read-only via tmux memuat profil, kalender, repo, issue LadybirdBrowser/ladybird#19106, PR, Actions dan Inbox. Daftar dibatasi satu halaman. Berikutnya tambah adapter aksi, konfirmasi dan tes gh tiruan. Belum ada operasi tulis GitHub selain repo privat yang diminta.
+
+### Phase 3 · interaksi
+Reader di 65149ae. Editor lokal untuk issue, PR, komentar, review dan dispatch. Konfirmasi target, identitas ulang, switch akun, unduh, checkout, clone, mark read serta monitor adaptif atas permintaan. Sembilan tes Rust dan tests/workspace.py dengan gh tiruan lulus. Tidak mengirim operasi tulis untuk pengujian. Log lengkap mengikuti ketersediaan gh setelah job selesai. Berikutnya verifikasi cache, installer, capture terminal dan pengukuran.

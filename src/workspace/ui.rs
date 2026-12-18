@@ -242,20 +242,38 @@ pub fn draw(f: &mut Frame, a: &mut App) {
     let hint = match a.focus {
         0 => "Enter select   j/k move   : commands   ? help   q quit",
         2 => "j/k scroll   Esc back   ? help   q quit",
+        _ if a.page.kind == "inbox" => {
+            "Enter thread   m mark read   / filter by repository   r refresh   A account"
+        }
+        _ if a.page.kind == "issue" => {
+            "c comment   e edit   X close   U reopen   t track   l preview"
+        }
+        _ if a.page.kind == "pr" => "c comment   V review   C checkout   M merge   Enter inspect",
+        _ if a.page.kind == "run" => {
+            "w monitor   X cancel   R rerun failed   Enter job or artifacts"
+        }
+        _ if a.page.kind == "job" => "w monitor steps   l scroll logs   r refresh   Esc back",
+        _ if a.page.kind == "runs" => "d dispatch   Enter run   r refresh",
+        _ if matches!(a.page.kind.as_str(), "releases" | "artifacts") => {
+            "D download   l preview   Esc back"
+        }
+        _ if matches!(a.page.kind.as_str(), "files" | "file" | "readme") => {
+            "b syntax viewer   l preview   Esc back"
+        }
         _ if a.page.kind == "local" => "Enter LazyGit   v Neovim   / filter   Esc back   ? help",
         _ if matches!(
             a.page.kind.as_str(),
             "repos" | "stars" | "repo" | "find" | "favorites"
         ) =>
         {
-            "Enter browse   s stars   f favorite   F favorites   S search   O open   g Git   v editor   ? help"
+            "Enter browse   s stars   c clone   f favorite   F favorites   S search   O open   g Git   v editor   ? help"
         }
         _ if matches!(
             a.page.kind.as_str(),
             "issues" | "prs" | "issue" | "pr" | "tracked"
         ) =>
         {
-            "Enter open   l preview   S search   t track   T tracked   ? help"
+            "Enter open   n create   S search   t track   T tracked   ? help"
         }
         _ => {
             "Enter open   h menu   l preview   / filter   r refresh   : commands   ? help   q quit"
@@ -267,12 +285,32 @@ pub fn draw(f: &mut Frame, a: &mut App) {
         0,
         Line::styled(format!("  {hint}"), c("lavender")),
     );
+    if let Some(plan) = &a.pending {
+        let w = r.width.min(94);
+        let h = r.height.min(26);
+        let pop = Rect::new((r.width - w) / 2, (r.height - h) / 2, w, h);
+        let b = block(a, true)
+            .title(" Confirm · j/k scroll ")
+            .title_bottom(" y confirm   Esc cancel ");
+        let inner = b.inner(pop);
+        let p = Paragraph::new(plan.preview.as_str())
+            .wrap(Wrap { trim: false })
+            .fg(c("text"));
+        a.confirm_scroll = a.confirm_scroll.min(
+            p.line_count(inner.width)
+                .saturating_sub(inner.height as usize)
+                .min(u16::MAX as usize) as u16,
+        );
+        f.render_widget(Clear, pop);
+        f.render_widget(b, pop);
+        f.render_widget(p.scroll((a.confirm_scroll, 0)), inner);
+    }
     if !a.dialog.is_empty() {
         let w = r.width.min(76);
         let h = (r.height - 2).min(if a.dialog == "Help" { 16 } else { 8 });
         let pop = Rect::new((r.width - w) / 2, (r.height - h) / 2, w, h);
         let msg=match a.dialog.as_str(){
- "Help"=>"1–8  modules    h/l  panels    j/k  move    Tab  cycle\nEnter  open    Esc  back    q  quit\n/  filter    r  refresh    :  commands\nLocal Git   v editor   Enter LazyGit\nLazyGit   F2 Hub   F3 repos   F4 issues   F5 PRs   F6 Actions\nO open repo   S GitHub search    f favorite    F favorites\ns stars    t track owner/repo#number    T tracked".to_string(),
+ "Help"=>"1–8  modules    h/l  panels    j/k  move    Tab  cycle\nEnter  open    Esc  back    q  quit\n/  filter    r  refresh    :  commands\nLocal Git   v editor   Enter LazyGit\nLazyGit   F2 Hub   F3 repos   F4 issues   F5 PRs   F6 Actions\nO open repo   S GitHub search    f favorite    F favorites\ns stars    t track owner/repo#number    T tracked\nA switch gh account   n create issue or PR   c comment\nV review   M merge   C checkout   w monitor   D download".to_string(),
  "Commands"=>format!("{}▏\n\nhub   feed   local   repos   issues   prs   actions   inbox",a.input),
  _=>format!("{}▏\n\nEnter apply    Esc back",a.input)};
         f.render_widget(Clear, pop);

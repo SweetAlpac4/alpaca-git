@@ -1,0 +1,119 @@
+"""Isolated tmux integration. No GitHub credentials, network, or actual remote writes."""
+import json
+import os
+from pathlib import Path
+import shlex
+import subprocess
+import tempfile
+import time
+from smoke import tm, see, press, quit_app, screen
+
+BINARY = Path(__file__).resolve().parents[1] / "target/release/alpaca-git"
+FAKE = r'''#!/usr/bin/python3
+import sys, os, json
+from pathlib import Path
+home = Path(os.environ['HOME'])
+a = sys.argv[1:]
+if a[:2] == ['api','user']:
+    print((home/'user').read_text())
+elif a[:2] == ['api','-X'] or a[:2] == ['auth','switch']:
+    with (home/'sent').open('a') as f:
+        print(json.dumps([a,sys.stdin.read()]),file=f)
+    if a[0]=='auth': (home/'user').write_text(a[-1])
+elif a[1].endswith('/issues/42'):
+    print(json.dumps(dict(title='Review widgets',number=42,user={'login':'cat'},state='open',
+          body='Sample text',repository_url='https://api.github.com/repos/cat/test')))
+elif '/actions/runs?' in a[1]:
+    print('{"workflow_runs":[{"id":78,"display_title":"Unit tests","status":"completed","conclusion":"failure"}]}')
+elif '/jobs?' in a[1]:
+    print('{"jobs":[]}')
+elif '/workflows?' in a[1]:
+    print('{"workflows":[{"id":9,"name":"Check","state":"active"}]}')
+elif a[1].startswith('notifications'):
+    print('[{"id":"456","unread":true,"repository":{"full_name":"cat/test"},"subject":{"title":"Hello","type":"Issue","url":"https://api.github.com/repos/cat/test/issues/42"},"reason":"mention"}]')
+elif a[1]=='graphql': sys.exit(1)
+elif a[1]=='user': print('{"login":"cat"}')
+else: print('[]')
+'''
+
+
+def run(home):
+    (home/'gh').write_text(FAKE)
+    (home/'edit').write_text('#!/bin/sh\nprintf "%s" "$DRAFT" > "$1"\n')
+    for p in ['gh','edit']:
+        (home/p).chmod(0o700)
+    (home/'user').write_text('cat')
+    (home/'sent').touch()
+    def start(*args, draft="Sample response"):
+        command = shlex.join(['env','-i',f'HOME={home}',f'PATH={home}', 'TERM=tmux-256color',
+            'LANG=C.UTF-8','EDITOR=edit',f'DRAFT={draft}', str(BINARY), *args])
+        tm('new-session','-d','-x','126','-y','31','exec '+command)
+        see('Connected')
+    def sent():
+        return [json.loads(line) for line in (home/'sent').read_text().splitlines()]
+    def confirm(key, endpoint, method):
+        before=sent()
+        press(key)
+        page=see('Confirm')
+        assert endpoint in page and '@cat' in page, page
+        assert sent()==before
+        press('y')
+        see('Done')
+        req=sent()[-1]
+        assert req[0][2:4]==[method,endpoint],req
+        return req[1]
+    start("issues","cat/test#42")
+    see('Review widgets')
+    press('X')
+    see('Confirm')
+    press('Escape')
+    assert not sent()
+    body=confirm('c','repos/cat/test/issues/42/comments','POST')
+    assert json.loads(body)['body']=='Sample response'
+    confirm('X','repos/cat/test/issues/42','PATCH')
+    press('U')
+    see('Confirm')
+    before=sent()
+    (home/'user').write_text('other')
+    press('y')
+    see('Account changed')
+    assert sent()==before
+    (home/'user').write_text('cat')
+    press('t','Enter')
+    see('cat/test#42')
+    quit_app()
+    start("prs","cat/test#42")
+    confirm('V','repos/cat/test/pulls/42/reviews','POST')
+    confirm('M','repos/cat/test/pulls/42/merge','PUT')
+    quit_app()
+    start('actions','--repo','cat/test',draft='{"ref":"dev","inputs":{"dry":"yes"}}')
+    press("j","Enter")
+    see("Artifacts")
+    confirm('R','repos/cat/test/actions/runs/78/rerun-failed-jobs','POST')
+    confirm('X','repos/cat/test/actions/runs/78/cancel','POST')
+    press('Escape')
+    see('Workflows')
+    press('k','Enter')
+    see('Check')
+    press('Enter')
+    see('Connected')
+    confirm('d','repos/cat/test/actions/workflows/9/dispatches','POST')
+    quit_app()
+    start('inbox')
+    confirm('m','notifications/threads/456','PATCH')
+    press('Enter')
+    see('Review widgets')
+    press('A','other','Enter')
+    see('Confirm')
+    press('y')
+    see('@other')
+    quit_app()
+    print('OK · mocked issue, comment, PR, review, account guard, tracking, actions, inbox and switch')
+
+
+if __name__ == '__main__':
+    with tempfile.TemporaryDirectory() as root:
+        try:
+            run(Path(root))
+        finally:
+            tm('kill-server', check=False)

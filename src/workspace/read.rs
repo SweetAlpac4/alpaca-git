@@ -345,6 +345,28 @@ impl Api {
                     ))
                 }
             }
+            "job" => {
+                let job = self.get(&format!("{root}/actions/jobs/{n}")).await?;
+                let status = state(&job);
+                let mut body = String::new();
+                for step in rows(&job["steps"]) {
+                    body += &format!("{}  {}\n", state(step), s(step, "name"))
+                }
+                if job["status"] == "completed" && !self.account.is_empty() {
+                    body.push_str("\n");
+                    match gh(&["run", "view", "--repo", r, "--job", &n.to_string(), "--log"]).await
+                    {
+                        Ok(log) => body.extend(
+                            log.chars()
+                                .filter(|c| !c.is_control() || *c == '\n' || *c == '\t'),
+                        ),
+                        Err(e) => body.push_str(&e),
+                    }
+                } else {
+                    body.push_str("\nWatch steps with w. Full logs require gh after completion.")
+                }
+                out.push(plain(s(&job, "name"), status, body))
+            }
             "inbox" => {
                 if self.account.is_empty() {
                     return Err("Inbox requires gh authentication".into());
