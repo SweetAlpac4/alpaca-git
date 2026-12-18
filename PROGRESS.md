@@ -95,3 +95,6 @@ e5768f8 renderer dan dependensi terkunci. Tambah pemeriksaan status worktree di 
 
 ### Rilis dua mode, Repositories dan Garden
 5b6286d memperbaiki transisi UI dan penutupan saat status Git masih dimuat. Pengukuran PTY awal sempat timeout bila q dikirim segera setelah kartu sebelumnya terlihat lagi. Alat ukur sekarang menunggu hasil status setelah kembali dari LazyGit, sambil terus membaca PTY. Tiga pengulangan lengkap lulus. Semua 12 unit test Rust lulus. Uji Git lokal, workspace tiruan, Feed dan instalasi idempoten lulus. Hasil isolasi dan detail perbandingan profil ada di BENCHMARK.md. Median Garden cache 12,59 ms dan 5197 KiB PSS, Local Git 22,12 ms dan 5038 KiB. README 5673 KiB. Enam screenshot Ghostty di screenshots/ mencakup split sempit. Fixture Local Git berisi data repo sementara. Screenshot README dan repo menampilkan snapshot remote sebelum push rilis ini. Untuk pemeliharaan lanjutkan dengan paginasi, navigasi untuk konflik di Advanced Mode serta pengujian ekstensi Markdown. Verifikasi integrasi restore hanya dengan revisi privat tepercaya. Status repo induk tetap lokal.
+
+### Dokumentasi publikasi
+Panduan instalasi, pembaruan, dan restore ditautkan dari README. Capture Ghostty baru memakai installer di direktori sementara serta diff dari worktree uji. Kedua perintah diuji dengan --help setelah pemasangan.

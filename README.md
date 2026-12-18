@@ -4,13 +4,15 @@ Buka proyek lokal, periksa aktivitas di GitHub dan baca feed dalam satu terminal
 
 ![Hub di Ghostty dengan profil dan kalender kontribusi nyata](screenshots/garden.png)
 
-[Panduan Alpaca Feed](FEED.md) · [Benchmark](BENCHMARK.md) · [Arsitektur dan lisensi](ARCHITECTURE.md) · [Progres](PROGRESS.md)
+[Instalasi](#instalasi) · [Local Git](#local-git) · [Repositories](#repositories) · [Panduan Alpaca Feed](FEED.md) · [Benchmark](BENCHMARK.md) · [Arsitektur dan lisensi](ARCHITECTURE.md) · [Progres](PROGRESS.md)
 
 ## Instalasi
 
-Siapkan Git, Rust stable dengan Cargo (diuji dengan rustc 1.99.1), Python 3.11+, build-essential, pkg-config dan libsqlite3-dev. Pakai LazyGit untuk Advanced Mode, gh untuk sesi GitHub, xdg-utils untuk URL Feed, curl untuk unduhan publik. bat atau batcat, delta dan Neovim bersifat opsional. Untuk clone privat, gunakan akun yang punya akses. Cek sesi dengan `gh auth status`.
+Pada Ubuntu 26.04, siapkan dependensi build dan GitHub CLI. Panduan ini diuji dengan Rust 1.99.1, Cargo dan Python 3.11+. Pastikan `rustc --version` dan `cargo --version` berjalan sebelum memasang. Untuk mengunduh repo privat, masuk dengan akun yang punya akses.
 
 ```sh
+sudo apt install git gh python3 build-essential pkg-config libsqlite3-dev xdg-utils
+gh auth status
 gh repo clone SweetAlpac4/alpaca-git ~/alpaca-git
 cd ~/alpaca-git
 python3 install.py
@@ -18,7 +20,23 @@ export PATH="$HOME/.local/bin:$PATH"
 alpaca-git
 ```
 
-Untuk memperbarui, jalankan `git pull --ff-only` lalu ulangi installer. Untuk menguji build tanpa menyentuh instalasi utama gunakan `python3 install.py --home /tmp/ag-test`. Installer memeriksa dua binary dan menyimpan file lama yang diganti di ~/.local/state/backup/. Biarkan kedua binary berdampingan. Uninstall cukup dengan menghapus kedua executable di ~/.local/bin/. Restore Alpaca Ecosystem mendukung `./restore.py --only alpaca-git --install-deps` dan opsi `--alpaca-git-rev SHA`.
+Jika belum masuk ke GitHub, jalankan `gh auth login` sebelum clone. LazyGit diperlukan untuk Advanced Mode. Bat, Delta, Neovim, curl dan kitten menambah fitur sesuai kebutuhan.
+
+Installer membangun `alpaca-git` dan `alpaca-feed` dari lockfile dan memasang keduanya di `~/.local/bin/`. Simpan direktori itu di PATH shell agar perintah tersedia di terminal baru. Uji kedua perintah dengan `alpaca-git --help` dan `alpaca-feed --help`.
+
+<details>
+<summary>Screenshot instalasi dan verifikasi</summary>
+
+![Installer memasang kedua executable dan menampilkan bantuan masing-masing](screenshots/install.png)
+
+</details>
+
+### Perbarui atau pulihkan
+
+- Untuk memperbarui, jalankan `git pull --ff-only` lalu `python3 install.py`. Cadangan executable yang diganti tersimpan di `~/.local/state/backup/`.
+- Untuk menguji instalasi terpisah, jalankan `python3 install.py --home "$(mktemp -d)"`.
+- Dari Alpaca Ecosystem Backup, jalankan `./restore.py --only alpaca-git --install-deps` untuk memasang revisi yang dipatok. Tambahkan `--alpaca-git-rev SHA` untuk memilih revisi lain. [Panduan restore](https://github.com/SweetAlpac4/alpaca-ecosystem-backup/tree/main/apps/alpaca-feed)
+- Untuk melepas aplikasi sekaligus menyimpan data dan konfigurasi, hapus kedua executable dari `~/.local/bin/`.
 
 ## Dari terminal
 
@@ -73,7 +91,7 @@ Dari worktree jalankan `alpaca-git local`, atau pilih worktree di modul 3. Mode 
 | Branch | b pilih branch lalu Enter untuk berpindah, n membuat dan berpindah branch |
 | Stash | z daftar, Z simpan termasuk untracked, Enter diff, a terapkan tanpa menghapus, x hapus dengan konfirmasi |
 
-Local berarti branch tanpa upstream. Unpushed menandai commit yang belum dijangkau upstream, dan Synced menandai yang sudah dijangkau. Informasi berasal dari ref lokal. Gunakan fetch untuk memperbaruinya. Alpaca Mode menampilkan 80 commit terakhir dan preview patch hingga 256 KiB. Esc membatalkan konfirmasi. Git mengikuti konfigurasi transport, hook dan penandatanganan setempat.
+Local berarti branch tanpa upstream. Unpushed menandai commit yang belum dijangkau upstream, dan Synced menandai yang sudah dijangkau. [Lihat pratinjau diff](screenshots/local-diff.png). Informasi berasal dari ref lokal. Gunakan fetch untuk memperbaruinya. Alpaca Mode menampilkan 80 commit terakhir dan preview patch hingga 256 KiB. Esc membatalkan konfirmasi. Git mengikuti konfigurasi transport, hook dan penandatanganan setempat.
 
 ## Repositories
 
