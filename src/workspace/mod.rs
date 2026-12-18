@@ -1,4 +1,5 @@
 mod api;
+mod garden;
 mod local;
 mod projects;
 mod read;
@@ -58,6 +59,8 @@ struct Item {
     next: Target,
     #[serde(default)]
     project: Option<projects::Project>,
+    #[serde(default)]
+    garden: Option<garden::Garden>,
 }
 impl Item {
     fn new(
@@ -72,6 +75,7 @@ impl Item {
             body: body.into(),
             next,
             project: None,
+            garden: None,
         }
     }
 }
@@ -88,6 +92,8 @@ struct App {
     checking: bool,
     tx: mpsc::UnboundedSender<Message>,
     generation: u64,
+    offset: usize,
+    full: bool,
     warning: String,
     job: Option<tokio::task::JoinHandle<()>>,
     page: Target,
@@ -124,6 +130,8 @@ impl App {
     }
     fn enter(&mut self, page: Target) {
         self.watch = None;
+        self.offset = 0;
+        self.full = false;
         if self.page != page {
             if self.history.len() >= 64 {
                 self.history.remove(0);
@@ -225,6 +233,13 @@ impl App {
             &self.api.account
         }
     }
+    fn page_key(&self) -> String {
+        if self.page.kind == "hub" && self.page.id != 0 {
+            format!("hub/{}", self.page.id)
+        } else {
+            self.page.kind.clone()
+        }
+    }
     fn refresh(&mut self) {
         self.generation += 1;
         let generation = self.generation;
@@ -287,7 +302,7 @@ impl App {
             return;
         }
         let cached = (self.offline || !self.api.account.is_empty() || self.page.kind == "hub")
-            .then(|| self.store.cached(self.viewer(), &self.page.kind))
+            .then(|| self.store.cached(self.viewer(), &self.page_key()))
             .flatten();
         let has_cache = cached.is_some();
         if let Some(mut cards) = cached {
@@ -365,7 +380,10 @@ impl App {
                             format!("Connected · public · {}", self.warning)
                         };
                         if (!self.api.account.is_empty() || t.kind == "hub")
-                            && self.store.save_page(self.viewer(), &t.kind, &list).is_err()
+                            && self
+                                .store
+                                .save_page(self.viewer(), &self.page_key(), &list)
+                                .is_err()
                         {
                             self.status = "Connected · cache unavailable".into()
                         }
@@ -432,6 +450,18 @@ impl App {
     fn submit(&mut self) -> Result<Option<Target>> {
         let v = self.input.trim().to_string();
         match self.dialog.as_str() {
+            "Year · 0 rolling" => {
+                let year = v.parse::<u64>().map_err(|_| "Enter a year or 0")?;
+                if year != 0
+                    && !self
+                        .garden()
+                        .is_some_and(|g| g.years.iter().any(|y| *y as u64 == year))
+                {
+                    return Err("Choose a listed year".into());
+                }
+                self.dialog.clear();
+                return Ok(Some(Target::new("hub").id(year)));
+            }
             "Switch gh account" => {
                 self.dialog.clear();
                 return Ok(Some(Target::new("proposal").path("Switch account")));
@@ -530,6 +560,9 @@ impl App {
                 _ => {}
             }
             return Ok(None);
+        }
+        if let Some(cmd) = self.garden_key(k) {
+            return Ok(cmd);
         }
         let page = self.page.kind.as_str();
         let action = match (page, k) {
@@ -827,6 +860,8 @@ pub fn launch() -> Result<()> {
             checking: !offline,
             job: None,
             generation: 0,
+            offset: 0,
+            full: false,
             warning: String::new(),
             page: Target::default(),
             history: vec![],

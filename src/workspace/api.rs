@@ -80,11 +80,10 @@ impl Api {
     }
     pub async fn load(&self, t: &Target) -> Reply<Vec<Item>> {
         match t.kind.as_str() {
+            "day" => self.day(&t.path).await,
             "hub" => {
-                if !self.account.is_empty()
-                    && let Ok(profile) = self.graph().await
-                {
-                    return Ok(vec![profile]);
+                if !self.account.is_empty() {
+                    return Ok(vec![self.graph(t.id).await?]);
                 }
                 let v = self
                     .get(

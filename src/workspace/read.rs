@@ -76,53 +76,7 @@ pub fn tracked(value: &str) -> Option<Target> {
 pub fn issue_key(t: &Target) -> String {
     format!("{}#{}", t.repo, t.id)
 }
-const GRAPH: &str = "query { viewer { login name bio repositories(privacy:PUBLIC){totalCount} contributionsCollection { contributionCalendar { totalContributions weeks { contributionDays { weekday contributionCount } } } } } }";
 impl Api {
-    pub async fn graph(&self) -> Reply<Item> {
-        let raw = gh(&["api", "graphql", "-f", &format!("query={GRAPH}")]).await?;
-        let data: V = serde_json::from_str(&raw).map_err(|_| "Invalid contribution response")?;
-        let v = &data["data"]["viewer"];
-        let cal = &v["contributionsCollection"]["contributionCalendar"];
-        let mut grid = vec![String::new(); 7];
-        let weeks = rows(&cal["weeks"]);
-        if weeks.is_empty() {
-            return Err("No contribution calendar".into());
-        }
-        for w in &weeks[weeks.len().saturating_sub(32)..] {
-            for (i, line) in grid.iter_mut().enumerate() {
-                let day = rows(&w["contributionDays"])
-                    .iter()
-                    .find(|d| num(d, "weekday") == i as u64);
-                line.push(match day.map(|v| num(v, "contributionCount")) {
-                    None => ' ',
-                    Some(0) => '·',
-                    Some(1) => '░',
-                    Some(2..=4) => '▒',
-                    Some(5..=8) => '▓',
-                    _ => '█',
-                });
-            }
-        }
-        let heat = grid
-            .iter()
-            .zip(["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"])
-            .map(|(row, label)| format!("{label}  {row}"))
-            .collect::<Vec<_>>()
-            .join("\n");
-        Ok(Item::new(
-            format!("@{}  ·  {}", s(v, "login"), s(v, "name")),
-            format!(
-                "{} contributions · last 12 months",
-                cal["totalContributions"]
-            ),
-            format!(
-                "{}\n\nLast 32 weeks\n{heat}\n\n· none   ░ 1   ▒ 2–4   ▓ 5–8   █ 9+\n\n{} public repositories",
-                s(v, "bio"),
-                v["repositories"]["totalCount"]
-            ),
-            Target::new("repos"),
-        ))
-    }
     pub async fn browse(&self, t: &Target) -> Reply<Vec<Item>> {
         let r = &t.repo;
         let n = t.id;

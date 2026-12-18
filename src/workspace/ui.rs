@@ -1,4 +1,6 @@
 use super::*;
+#[path = "ui_garden.rs"]
+mod garden_ui;
 #[path = "ui_projects.rs"]
 mod project_ui;
 use ratatui::{
@@ -224,6 +226,9 @@ pub fn draw(f: &mut Frame, a: &mut App) {
             "repo" | "tree" | "file" | "branches" | "tags" | "about" | "readme"
         );
     match r.width {
+        _ if a.page.kind == "hub" && a.garden().is_some() && a.focus != 2 => {
+            garden_ui::draw(f, a, inner, a.garden().unwrap())
+        }
         _ if catalog && a.focus != 2 && (r.width >= 76 || a.focus != 0) => {
             let content = if r.width >= 99 || a.focus == 0 {
                 let [s, t] = Layout::horizontal([Length(22), Fill(1)]).areas(inner);
@@ -261,6 +266,12 @@ pub fn draw(f: &mut Frame, a: &mut App) {
     let hint = match a.focus {
         0 => "Enter select   j/k move   : commands   ? help   q quit",
         2 => "j/k scroll   Esc back   ? help   q quit",
+        _ if a.garden().is_some() && a.pos == 0 => {
+            "←→ week   ↑↓ day   Y year   w expand   Enter activity   j workspace   r refresh   h menu   ? help"
+        }
+        _ if a.garden().is_some() => {
+            "j/k select   Enter open   k return to garden   h menu   : commands   q quit"
+        }
         _ if a.page.kind == "repo" => {
             "Enter open   B branch   g Alpaca   L LazyGit   v LazyVim   c clone   f favorite   Esc back"
         }
@@ -341,6 +352,7 @@ pub fn draw(f: &mut Frame, a: &mut App) {
         let pop = Rect::new((r.width - w) / 2, (r.height - h) / 2, w, h);
         let msg=match a.dialog.as_str(){
  "Help"=>"1–8  modules    h/l  panels    j/k  move    Tab  cycle\nEnter  open    Esc  back    q  quit\n/  filter    r  refresh    :  commands\nLocal Git   v editor   Enter Alpaca Mode   L LazyGit\nLazyGit   F2 Hub   F3 repos   F4 issues   F5 PRs   F6 Actions\nO open repo   S GitHub search    f favorite    F favorites\ns stars    t track owner/repo#number    T tracked\nA switch gh account   n create issue or PR   c comment\nV review   M merge   C checkout   w monitor   D download".to_string(),
+ "Year · 0 rolling"=>format!("{}▏\n\n{}   ·   0 rolling",a.input,a.status),
  "Commands"=>format!("{}▏\n\nhub   feed   local   repos   issues   prs   actions   inbox",a.input),
  _=>format!("{}▏\n\nEnter apply    Esc back",a.input)};
         f.render_widget(Clear, pop);

@@ -99,11 +99,11 @@ impl Store {
     }
     // Store only profile and repository indexes. Never persist issue bodies, notifications or logs.
     pub fn save_page(&self, viewer: &str, page: &str, cards: &[Item]) -> Result<()> {
-        if !matches!(page, "hub" | "repos" | "stars") {
+        if !matches!(page, "hub" | "repos" | "stars") && !page.starts_with("hub/") {
             return Ok(());
         }
         let mut safe = cards.to_vec();
-        if page != "hub" {
+        if !page.starts_with("hub") {
             for card in &mut safe {
                 card.body.clear();
             }

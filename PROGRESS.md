@@ -83,3 +83,6 @@ Pertahankan pekerjaan Local dan Repositories. Ganti kalender 32 minggu di previe
 
 ### Repositories · struktur
 Local Git 8f320e9. Tambah katalog, navigasi detail, status worktree dan pilihan ref yang diteruskan ke contents, readme serta commits API. Build release lulus. Pemeriksaan kalender awal pada 18 Desember menemukan batas hari perlu memakai tanggal UTC yang sama untuk from dan to agar tidak menjumlahkan dua tanggal.
+
+### Garden · pengujian langsung
+Repos 0d44f40. Tanggal kalender dipakai apa adanya dan query detail memakai 00:00:00Z–23:59:59Z untuk tanggal pilihan. Pada 18 Desember 2026 pukul 23 WIB, profil publik SweetAlpac4 dan GraphQL sama-sama 414 kontribusi. Uji tmux langsung berhasil membuka 18 Desember (30), berpindah seminggu, membuka 2025, mempersempit terminal dan membuka ulang kalender offline. Streak dan rekor dihitung di rentang yang terlihat dalam data pilihan. Tidak menyimpan isi aktivitas harian privat.
