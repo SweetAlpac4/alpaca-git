@@ -1,82 +1,56 @@
-#!/usr/bin/python3
-"""Install a release executable or stage a standalone source kit for offline restore."""
+#!/usr/bin/env python3
+"""Build and stage both commands before replacing either executable."""
 import argparse
-import hashlib
-import os
 from pathlib import Path
+import os
 import shutil
 import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parent
-BINARY = ROOT / "target/release/alpaca-feed"
-FILES = [ROOT / name for name in ("Cargo.toml", "Cargo.lock", "default.toml")]
-FILES += sorted((ROOT / "src").glob("*.rs"))
+NAMES = ("alpaca-feed", "alpaca-git")
 
 
-def launcher(home):
-    if BINARY.is_file() and all(src.stat().st_mtime_ns <= BINARY.stat().st_mtime_ns for src in FILES):
-        return BINARY.read_bytes()
-    digest = hashlib.sha256()
-    for src in FILES:
-        digest.update(src.read_bytes())
-    version = digest.hexdigest()[:16]
-    kit = home / ".local/share/alpaca-feed" / version
-    if not (kit / "src").resolve().is_relative_to(home):
-        raise ValueError("Folder source di luar home")
-    (kit / "src").mkdir(parents=True, exist_ok=True)
-    for src in FILES:
-        dest = kit / src.relative_to(ROOT)
-        if dest.is_symlink() or (dest.exists() and dest.read_bytes() != src.read_bytes()):
-            raise ValueError(f"Berkas source lokal berubah: {dest}")
-        if not dest.exists():
-            shutil.copyfile(src, dest)
-    print("Kit siap. Pemakaian pertama memerlukan Cargo dan dependensi build.")
-    return f'''#!/bin/sh
-set -eu
-src="$HOME/.local/share/alpaca-feed/{version}"
-out="${{XDG_CACHE_HOME:-$HOME/.cache}}/alpaca-feed/{version}"
-if [ ! -x "$out/release/alpaca-feed" ]; then
-    command -v cargo >/dev/null || {{ echo 'Pasang cargo, rustc, pkg-config dan libsqlite3-dev.' >&2; exit 1; }}
-    cargo build --locked --release --manifest-path "$src/Cargo.toml" --target-dir "$out"
-fi
-exec "$out/release/alpaca-feed" "$@"
-'''.encode()
-
-
-def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--home", type=Path, default=Path.home())
-    parser.add_argument("--install-deps", action="store_true")
-    args = parser.parse_args()
-    home = args.home.resolve()
-    target = home / ".local/bin/alpaca-feed"
-    if not target.parent.resolve().is_relative_to(home):
-        raise ValueError("Folder peluncur di luar home")
-    if args.install_deps:
-        subprocess.run(["cargo", "build", "--release", "--locked", "--target-dir", "target"],
-                       check=True, cwd=ROOT)
-        content = BINARY.read_bytes()
-    else:
-        content = launcher(home)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    if target.is_symlink() or target.exists():
-        if not target.is_symlink() and target.read_bytes() == content and os.access(target, os.X_OK):
-            return
-        base = home / ".local/state/backup"
-        if not base.resolve().is_relative_to(home):
-            raise ValueError("Folder cadangan di luar home")
-        base.mkdir(parents=True, exist_ok=True)
-        old = Path(tempfile.mkdtemp(prefix="before-restore-alpaca-feed-", dir=base)) / target.relative_to(home)
-        old.parent.mkdir(parents=True)
-        shutil.copy2(target, old, follow_symlinks=False)
-        print(f"Salinan lama di {old}")
-    with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as tmp:
-        tmp.write(content)
-        os.fchmod(tmp.fileno(), 0o755)
-    os.replace(tmp.name, target)
-    print(f"Siap: {target}")
+def install(home):
+    dest = home / ".local/bin"
+    state = home / ".local/state/backup"
+    for directory in (dest, state):
+        if not directory.resolve().is_relative_to(home):
+            raise ValueError(f"Outside destination home: {directory}")
+    subprocess.run(["cargo", "build", "--release", "--locked", "--bins"], cwd=ROOT, check=True)
+    release = ROOT / os.environ.get("CARGO_TARGET_DIR", "target") / "release"
+    dest.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=dest) as tmp:
+        stage = Path(tmp)
+        pending = {}
+        for name in NAMES:
+            binary = stage/name
+            shutil.copyfile(release/name, binary)
+            binary.chmod(0o755)
+            subprocess.run([binary, "--help"], check=True, stdout=subprocess.DEVNULL)
+            target = dest/name
+            if target.is_symlink() or target.exists():
+                if not target.is_symlink():
+                    if not target.is_file():
+                        raise ValueError(f"Not a regular file: {target}")
+                    if target.read_bytes() == binary.read_bytes() and os.access(target, os.X_OK):
+                        continue
+                state.mkdir(parents=True, exist_ok=True)
+                backup = Path(tempfile.mkdtemp(prefix="before-restore-alpaca-git-",dir=state))/target.relative_to(home)
+                backup.parent.mkdir(parents=True)
+                shutil.copy2(target, backup, follow_symlinks=False)
+                print(f"Cadangan {backup}")
+            pending[target] = binary
+        subprocess.run([stage/"alpaca-git", "feed", "--help"], check=True, stdout=subprocess.DEVNULL)
+        for target, binary in pending.items():
+            os.replace(binary, target)
+            print(f"Siap {target}")
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--home", type=Path, default=Path.home())
+    try:
+        install(parser.parse_args().home.expanduser().resolve())
+    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+        raise SystemExit(f"Instalasi gagal. {error}")
