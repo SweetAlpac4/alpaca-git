@@ -1,0 +1,34 @@
+  ▟▙ ▟▙
+  █•ᴗ•█   Alpaca Feed    Synced
+  ▀█▄█▀
+╭ Library ────────────╮╭ All Activities  1/30 ─────────────────────────────────────────╮╭ Preview ──────────────────────────────────────╮
+│ ◈  All Activities   ││   ──  Today                                                   ││ ◉ Issue opened                                │
+│ ⑂  GitHub           ││ ▌ ● ◉ Issue opened  ·  43m  @SweetAlpac4                      ││                                               │
+│ ≋  RSS Feeds        ││ ▌ #19106 Compositor: DMA-BUF file descriptors accumulate aft… ││ #19106 Compositor: DMA-BUF file descriptors   │
+│ ●  Unread           ││ ▌ LadybirdBrowser/ladybird                                    ││ accumulate after WebGL tab closure on Linux   │
+│ ★  Bookmarks        ││ ▌ Summary DMA-BUF file descriptors held by the GPU process a… ││                                               │
+│                     ││                                                               ││ LadybirdBrowser/ladybird                      │
+│ FEEDS  ·  1         ││   ──  Thu, 17 Dec 2026                                        ││ SweetAlpac4                                   │
+│ ·  @SweetAlpac4     ││   ● ↑ Push  ·  1d  @SweetAlpac4                               ││ 18 Dec 2026  ·  21:15 +07:00                  │
+│                     ││   Adapt Ladybird background tab hibernation to available RAM… ││                                               │
+│                     ││   SweetAlpac4/alpaca-ecosystem-backup                         ││ https://github.com/LadybirdBrowser/ladybird/i │
+│                     ││   1 commit to  main  89db5a3                                  ││ ssues/19106                                   │
+│                     ││                                                               ││                                               │
+│                     ││   ● ↑ Push  ·  1d  @SweetAlpac4                               ││ Summary DMA-BUF file descriptors held by the  │
+│                     ││   Back up and restore macOS-style Ladybird window controls w… ││ GPU process accumulate across repeated        │
+│                     ││   SweetAlpac4/alpaca-ecosystem-backup                         ││ navigation and tab closure on Linux. Source   │
+│                     ││   1 commit to  main  b73d966                                  ││ inspection indi…                              │
+│                     ││                                                               ││                                               │
+│                     ││   ● ↑ Push  ·  1d  @SweetAlpac4                               ││                                               │
+│                     ││   Back up Ladybird Rosé Pine with a shared local new tab, Gh… ││                                               │
+│                     ││   SweetAlpac4/alpaca-ecosystem-backup                         ││                                               │
+│                     ││   1 commit to  main  a4276c1                                  ││                                               │
+│                     ││                                                               ││                                               │
+│                     ││   ● ↑ Push  ·  1d  @SweetAlpac4                               ││                                               │
+│                     ││   Share Sonora across panels, stop detached Pinfetch session… ││                                               │
+│                     ││   SweetAlpac4/alpaca-ecosystem-backup                         ││                                               │
+│                     ││   1 commit to  main  3ce4558                                  ││                                               │
+│                     ││                                                               ││                                               │
+│                     ││                                                               ││                                               │
+╰─────────────────────╯╰───────────────────────────────────────────────────────────────╯╰───────────────────────────────────────────────╯
+ ? help  j/k move  Enter detail  Tab panel  q quit  / search  f filter  b bookmark  m toggle read  r refresh  R sync all  o open  a add

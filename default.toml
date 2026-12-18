@@ -1,0 +1,33 @@
+# Berlaku pada basis data baru. Kosongkan untuk mulai tanpa subscription.
+github_username = "SweetAlpac4"
+refresh_minutes = 30
+cache_days = 90
+max_articles = 2000
+browser = ["xdg-open"]
+mascot = true
+
+[theme]
+pink = "#eb9bb2"
+lavender = "#c4a7e7"
+cyan = "#9ccfd8"
+green = "#a8cfad"
+muted = "#908caa"
+text = "#e0def4"
+
+[keys]
+down = "j"
+up = "k"
+left = "h"
+right = "l"
+refresh = "r"
+all = "R"
+search = "/"
+filter = "f"
+bookmark = "b"
+read = "m"
+open = "o"
+add = "a"
+edit = "e"
+delete = "d"
+help = "?"
+quit = "q"
