@@ -15,7 +15,7 @@ fn num(v: &V, key: &str) -> u64 {
 fn plain(title: impl Into<String>, meta: impl Into<String>, text: impl Into<String>) -> Item {
     Item::new(title, meta, text, Target::default())
 }
-fn enc(v: &str) -> String {
+pub(super) fn enc(v: &str) -> String {
     {
         let mut url = reqwest::Url::parse("https://github.com/").unwrap();
         url.query_pairs_mut().append_pair("q", v);
@@ -42,15 +42,6 @@ fn duration(v: &V, from: &str, to: &str) -> String {
     };
     end.map(|d| format!("{}s", (d - start.timestamp()).max(0)))
         .unwrap_or_default()
-}
-fn repo(v: &V) -> Item {
-    let name = s(v, "full_name");
-    Item::new(
-        &name,
-        format!("{}  ·  ★ {}", s(v, "language"), num(v, "stargazers_count")),
-        format!("{}\n\n{}", s(v, "description"), s(v, "html_url")),
-        Target::new("repo").repo(&name),
-    )
 }
 fn ticket(v: &V, kind: &str) -> Item {
     let r = s(v, "repository_url")
@@ -137,7 +128,16 @@ impl Api {
         let n = t.id;
         let k = t.kind.as_str();
         let root = format!("repos/{r}");
-        let link = |kind: &str| Target::new(kind).repo(r);
+        let link = |kind: &str| {
+            let mut next = Target::new(kind).repo(r);
+            next.reference = t.reference.clone();
+            next
+        };
+        let reference = if t.reference.is_empty() {
+            String::new()
+        } else {
+            format!("?ref={}", enc(&t.reference))
+        };
         let user = if self.account.is_empty() {
             &self.public
         } else {
@@ -190,28 +190,9 @@ impl Api {
                 };
                 let v = self.get(&url).await?;
                 let list = if k == "find" { &v["items"] } else { &v };
-                out.extend(rows(list).iter().map(repo))
+                out.extend(rows(list).iter().map(projects::repo))
             }
-            "repo" => {
-                for (title, kind) in [
-                    ("README", "readme"),
-                    ("Browse files", "tree"),
-                    ("Commits", "commits"),
-                    ("Branches", "branches"),
-                    ("Tags", "tags"),
-                    ("Releases", "releases"),
-                    ("Issues", "issues"),
-                    ("Pull requests", "prs"),
-                    ("Actions", "actions"),
-                ] {
-                    out.push(Item::new(
-                        title,
-                        r,
-                        "Enter to browse · f favorite · c clone · g local Git · v editor",
-                        link(kind),
-                    ))
-                }
-            }
+            "repo" | "about" => return self.project(t).await,
             "readme" | "file" => {
                 let path = if k == "readme" {
                     "readme".into()
@@ -221,27 +202,51 @@ impl Api {
                         t.path.split('/').map(enc).collect::<Vec<_>>().join("/")
                     )
                 };
-                let v = self.get(&format!("{root}/{path}")).await?;
+                let v = self.get(&format!("{root}/{path}{reference}")).await?;
                 let body = decode(&v)?;
                 out.push(plain(s(&v, "name"), r, body))
             }
             "tree" => {
                 let p = t.path.split('/').map(enc).collect::<Vec<_>>().join("/");
-                let v = self.get(&format!("{root}/contents/{p}")).await?;
+                let v = self.get(&format!("{root}/contents/{p}{reference}")).await?;
                 for x in rows(&v) {
                     let folder = x["type"] == "dir";
                     out.push(Item::new(
-                        s(x, "name"),
-                        if folder { "Directory" } else { "File" },
+                        format!("{}  {}", if folder { "▸" } else { "▫" }, s(x, "name")),
+                        if folder {
+                            "Folder".into()
+                        } else {
+                            format!("{} bytes", num(x, "size"))
+                        },
                         s(x, "path"),
                         link(if folder { "tree" } else { "file" }).path(s(x, "path")),
                     ))
                 }
             }
             "branches" | "tags" | "commits" | "releases" => {
-                let v = self.get(&format!("{root}/{k}?per_page=60")).await?;
+                let suffix = if k == "commits" && !t.reference.is_empty() {
+                    format!("&sha={}", enc(&t.reference))
+                } else {
+                    String::new()
+                };
+                let v = self.get(&format!("{root}/{k}?per_page=60{suffix}")).await?;
                 for x in rows(&v) {
                     match k {
+                        "branches" => {
+                            let name = s(x, "name");
+                            let mut dest = Target::new("repo").repo(r);
+                            dest.reference = name.clone();
+                            out.push(Item::new(
+                                &name,
+                                if name == t.reference {
+                                    "Current"
+                                } else {
+                                    "Branch"
+                                },
+                                s(&x["commit"], "sha"),
+                                dest,
+                            ));
+                        }
                         "commits" => out.push(plain(
                             s(&x["commit"], "message")
                                 .lines()

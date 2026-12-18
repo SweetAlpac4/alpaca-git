@@ -1,5 +1,6 @@
 mod api;
 mod local;
+mod projects;
 mod read;
 mod ui;
 mod worktree;
@@ -26,6 +27,8 @@ struct Target {
     repo: String,
     id: u64,
     path: String,
+    #[serde(default)]
+    reference: String,
 }
 impl Target {
     fn new(k: &str) -> Self {
@@ -53,6 +56,8 @@ struct Item {
     meta: String,
     body: String,
     next: Target,
+    #[serde(default)]
+    project: Option<projects::Project>,
 }
 impl Item {
     fn new(
@@ -66,6 +71,7 @@ impl Item {
             meta: meta.into(),
             body: body.into(),
             next,
+            project: None,
         }
     }
 }
@@ -252,10 +258,32 @@ impl App {
                     )
                 })
                 .collect(),
-            "local" => self.store.local_cards(),
+            "local" | "recent" => {
+                let mut items = self.store.local_cards();
+                if self.page.kind == "recent" {
+                    let recent = self.store.marked("recent").unwrap_or_default();
+                    items.retain(|i| recent.contains(&i.next.path));
+                    items.sort_by_key(|i| recent.iter().position(|p| p == &i.next.path));
+                }
+                items
+            }
             _ => vec![],
         };
-        if matches!(self.page.kind.as_str(), "local" | "tracked" | "favorites") {
+        if self.page.kind == "favorites" {
+            for page in ["repos", "stars"] {
+                if let Some(rows) = self.store.cached(self.viewer(), page) {
+                    for item in &mut self.cards {
+                        if let Some(row) = rows.iter().find(|x| x.title == item.title) {
+                            *item = row.clone();
+                        }
+                    }
+                }
+            }
+        }
+        if matches!(
+            self.page.kind.as_str(),
+            "local" | "recent" | "tracked" | "favorites"
+        ) {
             return;
         }
         let cached = (self.offline || !self.api.account.is_empty() || self.page.kind == "hub")
@@ -284,8 +312,16 @@ impl App {
         let t = self.page.clone();
         let api = self.api.clone();
         self.status = "Loading…".into();
+        let paths = if projects::catalog(&t.kind) || t.kind == "repo" {
+            self.store.paths()
+        } else {
+            vec![]
+        };
         self.job = Some(tokio::spawn(async move {
-            let result = api.load(&t).await;
+            let result = match api.load(&t).await {
+                Ok(items) if !paths.is_empty() => Ok(projects::annotate(paths, items).await),
+                result => result,
+            };
             let _ = tx.send(Message::Loaded(generation, t, result));
         }));
     }
@@ -524,6 +560,10 @@ impl App {
             return Ok(Some(Target::new("proposal").path(action)));
         }
         match k {
+            K::Char('R') if projects::catalog(page) => return Ok(Some(Target::new("recent"))),
+            K::Char('B') if projects::detail(page) => {
+                return Ok(Some(Target::new("branches").repo(&self.page.repo)));
+            }
             K::Char('A') => self.dialog("Switch gh account"),
             K::Char('b') if matches!(page, "readme" | "file" | "files") => {
                 return Ok(Some(Target::new("source")));
@@ -550,6 +590,12 @@ impl App {
                     -1
                 };
                 match self.focus {
+                    1 if matches!(page, "readme" | "file" | "about") => {
+                        self.scroll = self
+                            .scroll
+                            .saturating_add_signed(d as i16)
+                            .min(self.max_scroll)
+                    }
                     0 => self.side = self.side.saturating_add_signed(d).min(7),
                     1 => {
                         self.pos = self
@@ -599,7 +645,7 @@ impl App {
                 }
                 .into()
             }
-            K::Char('v' | 'g' | 'L') if self.page.kind != "local" => {
+            K::Char('v' | 'g' | 'L') if !matches!(page, "local" | "recent") => {
                 let repo = self.repository();
                 let path = self
                     .store
@@ -632,11 +678,15 @@ impl App {
                     }
                 }
             }
-            K::Char('v' | 'L') if self.page.kind == "local" => {
+            K::Char('v' | 'L' | 'g') if matches!(page, "local" | "recent") => {
                 if let Some(row) = self.selected() {
                     return Ok(Some(
-                        Target::new(if k == K::Char('L') { "lazy" } else { "vim" })
-                            .path(&row.next.path),
+                        Target::new(match k {
+                            K::Char('g') => "git",
+                            K::Char('L') => "lazy",
+                            _ => "vim",
+                        })
+                        .path(&row.next.path),
                     ));
                 }
             }
@@ -712,6 +762,7 @@ pub fn launch() -> Result<()> {
         .ok_or("Use alpaca-git --help")?;
     let (cfg, _) = Config::load()?;
     let mut store = local::Store::new()?;
+    let repo_direct = repo.is_some();
     if let Some(r) = repo {
         if !local::repo_name(&r) {
             return Err("Expected OWNER/NAME".into());
@@ -738,7 +789,9 @@ pub fn launch() -> Result<()> {
             return Err("Expected a Git worktree".into());
         }
     }
-    let initial = if matches!(module.as_str(), "issues" | "prs") && !args.is_empty() {
+    let initial = if module == "repos" && repo_direct {
+        Some(Target::new("repo").repo(&store.settings.repository))
+    } else if matches!(module.as_str(), "issues" | "prs") && !args.is_empty() {
         let mut target = read::tracked(&args.remove(0)).ok_or("Expected owner/repo#number")?;
         if module == "prs" {
             target.kind = "pr".into()

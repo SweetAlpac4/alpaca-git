@@ -1,4 +1,6 @@
 use super::*;
+#[path = "ui_projects.rs"]
+mod project_ui;
 use ratatui::{
     Frame,
     layout::{Constraint::*, Layout, Rect},
@@ -216,7 +218,23 @@ pub fn draw(f: &mut Frame, a: &mut App) {
     let [inner] = Layout::horizontal([Fill(1)])
         .horizontal_margin(1)
         .areas(main);
+    let catalog = projects::catalog(&a.page.kind)
+        || matches!(
+            a.page.kind.as_str(),
+            "repo" | "tree" | "file" | "branches" | "tags" | "about" | "readme"
+        );
     match r.width {
+        _ if catalog && a.focus != 2 && (r.width >= 76 || a.focus != 0) => {
+            let content = if r.width >= 99 || a.focus == 0 {
+                let [s, t] = Layout::horizontal([Length(22), Fill(1)]).areas(inner);
+                side(f, a, s);
+                t
+            } else {
+                inner
+            };
+            project_ui::draw(f, a, content)
+        }
+        _ if catalog && a.focus == 2 => preview(f, a, inner),
         112.. => {
             let [s, t, _, p] =
                 Layout::horizontal([Length(21), Fill(1), Length(3), Percentage(40)]).areas(inner);
@@ -243,6 +261,15 @@ pub fn draw(f: &mut Frame, a: &mut App) {
     let hint = match a.focus {
         0 => "Enter select   j/k move   : commands   ? help   q quit",
         2 => "j/k scroll   Esc back   ? help   q quit",
+        _ if a.page.kind == "repo" => {
+            "Enter open   B branch   g Alpaca   L LazyGit   v LazyVim   c clone   f favorite   Esc back"
+        }
+        _ if matches!(a.page.kind.as_str(), "tree" | "branches" | "tags") => {
+            "Enter open   Esc parent   B branch   / filter   g Alpaca   L LazyGit   v LazyVim"
+        }
+        _ if matches!(a.page.kind.as_str(), "readme" | "file" | "about") => {
+            "j/k scroll   i links & images   B branch   b bat   Esc back"
+        }
         _ if a.page.kind == "inbox" => {
             "Enter thread   m mark read   / filter by repository   r refresh   A account"
         }
@@ -261,7 +288,7 @@ pub fn draw(f: &mut Frame, a: &mut App) {
         _ if matches!(a.page.kind.as_str(), "files" | "file" | "readme") => {
             "b syntax viewer   l preview   Esc back"
         }
-        _ if a.page.kind == "local" => {
+        _ if matches!(a.page.kind.as_str(), "local" | "recent") => {
             "Enter Alpaca Mode   L LazyGit   v Neovim   / filter   Esc back   ? help"
         }
         _ if matches!(
@@ -269,7 +296,7 @@ pub fn draw(f: &mut Frame, a: &mut App) {
             "repos" | "stars" | "repo" | "find" | "favorites"
         ) =>
         {
-            "Enter browse   s stars   c clone   f favorite   F favorites   S search   O open   g Git   v editor   ? help"
+            "Enter browse   S search   O open   f favorite   g Alpaca   L LazyGit   v editor   c clone   / filter"
         }
         _ if matches!(
             a.page.kind.as_str(),

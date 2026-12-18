@@ -77,3 +77,9 @@ Permintaan lanjutan mencakup katalog, navigasi cabang dan file, renderer bersama
 
 ### Local Git · implementasi dan tes
 Alpaca Mode aktif lewat local, daftar worktree, g dan recent. L membuka LazyGit. tests/local_git.py dengan HOME terisolasi dan remote file lokal lulus untuk diff, multiselect, unstage, commit, fetch/pull/push, branch, stash, resize, palet dan kembali dari LazyGit. Temuan uji awal, --literal-pathspecs global mengganggu pembersihan untracked oleh stash. Batasi flag tersebut pada perintah path. Benchmark dan screenshot menyusul sesudah Repositories.
+
+### Contribution Garden · awal
+Pertahankan pekerjaan Local dan Repositories. Ganti kalender 32 minggu di preview dengan panel utama, data GraphQL dan navigasi tanggal, cache dan verifikasi streak lintas tahun.
+
+### Repositories · struktur
+Local Git 8f320e9. Tambah katalog, navigasi detail, status worktree dan pilihan ref yang diteruskan ke contents, readme serta commits API. Build release lulus. Pemeriksaan kalender awal pada 18 Desember menemukan batas hari perlu memakai tanggal UTC yang sama untuk from dan to agar tidak menjumlahkan dua tanggal.

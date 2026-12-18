@@ -191,8 +191,8 @@ impl Store {
             .map(|p| {
                 Item::new(
                     p.file_name().unwrap_or_default().to_string_lossy(),
+                    projects::local_summary(p),
                     p.display().to_string(),
-                    "Enter Alpaca Mode · L LazyGit · v Neovim",
                     Target::new("git").path(p.to_string_lossy()),
                 )
             })
