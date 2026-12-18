@@ -1,5 +1,6 @@
 mod api;
 mod local;
+mod read;
 mod ui;
 use crate::{Result, config::Config};
 use crossterm::event::{Event, EventStream, KeyCode as K, KeyEventKind, KeyModifiers};
@@ -118,7 +119,26 @@ impl App {
         self.refresh();
     }
     fn home(&self) -> Vec<Item> {
-        let mut items = vec![];
+        let mut items = vec![
+            Item::new(
+                "My open issues and pull requests",
+                "Review",
+                "Load my work, recent runs, notifications and activity.",
+                Target::new("overview").repo(&self.store.settings.repository),
+            ),
+            Item::new(
+                "Tracked issues",
+                "Following",
+                "t track or untrack any owner/repo#number",
+                Target::new("tracked"),
+            ),
+            Item::new(
+                "Recent activity",
+                "GitHub",
+                "Load public events",
+                Target::new("activity"),
+            ),
+        ];
         if !self.store.settings.repository.is_empty() {
             let r = &self.store.settings.repository;
             items.push(Item::new(
@@ -185,10 +205,34 @@ impl App {
         self.status.clear();
         self.cards = match self.page.kind.as_str() {
             "hub" => self.home(),
+            "tracked" => self
+                .store
+                .marked("track")
+                .unwrap_or_default()
+                .iter()
+                .filter_map(|name| {
+                    read::tracked(name)
+                        .map(|dest| Item::new(name, "Tracked", "Enter to fetch live details", dest))
+                })
+                .collect(),
+            "favorites" => self
+                .store
+                .marked("favorite")
+                .unwrap_or_default()
+                .iter()
+                .map(|name| {
+                    Item::new(
+                        name,
+                        "Favorite",
+                        "Enter to open",
+                        Target::new("repo").repo(name),
+                    )
+                })
+                .collect(),
             "local" => self.store.local_cards(),
             _ => vec![],
         };
-        if self.page.kind == "local" {
+        if matches!(self.page.kind.as_str(), "local" | "tracked" | "favorites") {
             return;
         }
         if self.offline {
@@ -267,6 +311,28 @@ impl App {
     fn submit(&mut self) -> Result<Option<Target>> {
         let v = self.input.trim().to_string();
         match self.dialog.as_str() {
+            "Track owner/repo#number" => {
+                let target = read::tracked(&v).ok_or("Expected owner/repo#number")?;
+                self.store.mark("track", &read::issue_key(&target))?;
+                self.dialog.clear();
+                return Ok(Some(Target::new("tracked")));
+            }
+            "GitHub search" => {
+                let target = if matches!(self.page.kind.as_str(), "prs" | "issues") {
+                    self.page.clone()
+                } else {
+                    Target::new("find")
+                };
+                self.dialog.clear();
+                return Ok(Some(target.path(v)));
+            }
+            "Open owner/repo" => {
+                if !local::repo_name(&v) {
+                    return Err("Expected owner/repo".into());
+                }
+                self.dialog.clear();
+                return Ok(Some(Target::new("repo").repo(&v)));
+            }
             "Search" => {
                 self.query = v;
                 self.pos = 0;
@@ -285,6 +351,15 @@ impl App {
         }
         self.dialog.clear();
         Ok(None)
+    }
+    fn repository(&self) -> String {
+        if let Some(item) = self.selected()
+            && !item.next.repo.is_empty()
+        {
+            item.next.repo.clone()
+        } else {
+            self.page.repo.clone()
+        }
     }
     fn key(&mut self, k: K) -> Result<Option<Target>> {
         if !self.dialog.is_empty() {
@@ -336,6 +411,47 @@ impl App {
                 if let K::Char(n) = k {
                     return Ok(Some(self.module(n as usize - '1' as usize)));
                 }
+            }
+            K::Char('t') => {
+                self.dialog("Track owner/repo#number");
+                let item = self
+                    .selected()
+                    .map(|i| &i.next)
+                    .filter(|t| t.kind == "issue")
+                    .unwrap_or(&self.page);
+                if item.kind == "issue" {
+                    self.input = read::issue_key(item)
+                }
+            }
+            K::Char('T') => return Ok(Some(Target::new("tracked"))),
+            K::Char('s') => return Ok(Some(Target::new("stars"))),
+            K::Char('F') => return Ok(Some(Target::new("favorites"))),
+            K::Char('O') => self.dialog("Open owner/repo"),
+            K::Char('S') => self.dialog("GitHub search"),
+            K::Char('f') => {
+                let repo = self.repository();
+                if !local::repo_name(&repo) {
+                    return Err("Choose a repository".into());
+                }
+                self.status = if self.store.mark("favorite", &repo)? {
+                    "Added favorite"
+                } else {
+                    "Removed favorite"
+                }
+                .into()
+            }
+            K::Char('v' | 'g') if self.page.kind != "local" => {
+                let repo = self.repository();
+                let path = self
+                    .store
+                    .paths()
+                    .into_iter()
+                    .find(|p| local::origin(p).as_deref() == Some(&repo))
+                    .ok_or("No local match in configured roots")?;
+                return Ok(Some(
+                    Target::new(if k == K::Char('g') { "git" } else { "vim" })
+                        .path(path.to_string_lossy()),
+                ));
             }
             K::Char('?') => self.dialog("Help"),
             K::Char(':') => self.dialog("Commands"),
@@ -443,6 +559,15 @@ pub fn launch() -> Result<()> {
             return store.lazy(&p, offline);
         }
     }
+    let initial = if matches!(module.as_str(), "issues" | "prs") && !args.is_empty() {
+        let mut target = read::tracked(&args.remove(0)).ok_or("Expected owner/repo#number")?;
+        if module == "prs" {
+            target.kind = "pr".into()
+        }
+        Some(target)
+    } else {
+        None
+    };
     if !args.is_empty() {
         return Err("Unexpected arguments".into());
     }
@@ -484,7 +609,7 @@ pub fn launch() -> Result<()> {
             query: String::new(),
             quit: false,
         };
-        a.page = a.module(side);
+        a.page = initial.unwrap_or_else(|| a.module(side));
         a.refresh();
         if !offline {
             let tx = a.tx.clone();

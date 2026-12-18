@@ -51,3 +51,6 @@ Inspeksi ~/backup di 7d25254, main bersih dua commit lokal di atas origin. git s
 
 ### Phase 1 · Hub dan Local Git
 88a937e mencatat pilihan reuse dan profil LazyGit. Dua binary berbagi pembuat HTTP, konfigurasi, maskot dan tema. Hub memakai event stream dan hanya menjalankan gh ketika online. Uji tmux memuat profil akun aktif, membuka LazyGit 0.57 lewat modul 3, kembali ke Hub dan keluar. LazyGit dan Feed dijalankan di foreground. Belum mengganti instalasi atau restore. Berikutnya lengkapi rute GitHub baca dan pengujian kondisi offline.
+
+### Phase 2 · workspace baca
+Fondasi bc20fe3. Modul baca menambahkan heatmap 32 minggu dari contributionsCollection, pemuatan ringkasan melalui kartu Review, repositori, README, pohon, file, rilis, branch, tag, commit, issue, PR, checks, komentar, Actions dan Inbox. Uji langsung read-only via tmux memuat profil, kalender, repo, issue LadybirdBrowser/ladybird#19106, PR, Actions dan Inbox. Daftar dibatasi satu halaman. Berikutnya tambah adapter aksi, konfirmasi dan tes gh tiruan. Belum ada operasi tulis GitHub selain repo privat yang diminta.

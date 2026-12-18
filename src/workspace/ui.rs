@@ -148,7 +148,9 @@ fn preview(f: &mut Frame, a: &mut App, r: Rect) {
         Line::default(),
     ];
     for s in item.body.lines() {
-        let k = if s.starts_with('-') || s.contains("##[error]") {
+        let k = if s.contains(['░', '▒', '▓', '█']) {
+            "green"
+        } else if s.starts_with('-') || s.contains("##[error]") {
             "pink"
         } else if s.starts_with('+') {
             "green"
@@ -240,6 +242,21 @@ pub fn draw(f: &mut Frame, a: &mut App) {
     let hint = match a.focus {
         0 => "Enter select   j/k move   : commands   ? help   q quit",
         2 => "j/k scroll   Esc back   ? help   q quit",
+        _ if a.page.kind == "local" => "Enter LazyGit   v Neovim   / filter   Esc back   ? help",
+        _ if matches!(
+            a.page.kind.as_str(),
+            "repos" | "stars" | "repo" | "find" | "favorites"
+        ) =>
+        {
+            "Enter browse   s stars   f favorite   F favorites   S search   O open   g Git   v editor   ? help"
+        }
+        _ if matches!(
+            a.page.kind.as_str(),
+            "issues" | "prs" | "issue" | "pr" | "tracked"
+        ) =>
+        {
+            "Enter open   l preview   S search   t track   T tracked   ? help"
+        }
         _ => {
             "Enter open   h menu   l preview   / filter   r refresh   : commands   ? help   q quit"
         }
@@ -255,7 +272,7 @@ pub fn draw(f: &mut Frame, a: &mut App) {
         let h = (r.height - 2).min(if a.dialog == "Help" { 16 } else { 8 });
         let pop = Rect::new((r.width - w) / 2, (r.height - h) / 2, w, h);
         let msg=match a.dialog.as_str(){
- "Help"=>"1–8  modules    h/l  panels    j/k  move    Tab  cycle\nEnter  open    Esc  back    q  quit\n/  filter    r  refresh    :  commands\nLocal Git   v editor   Enter LazyGit\nLazyGit   F2 Hub   F3 repos   F4 issues   F5 PRs   F6 Actions".to_string(),
+ "Help"=>"1–8  modules    h/l  panels    j/k  move    Tab  cycle\nEnter  open    Esc  back    q  quit\n/  filter    r  refresh    :  commands\nLocal Git   v editor   Enter LazyGit\nLazyGit   F2 Hub   F3 repos   F4 issues   F5 PRs   F6 Actions\nO open repo   S GitHub search    f favorite    F favorites\ns stars    t track owner/repo#number    T tracked".to_string(),
  "Commands"=>format!("{}▏\n\nhub   feed   local   repos   issues   prs   actions   inbox",a.input),
  _=>format!("{}▏\n\nEnter apply    Esc back",a.input)};
         f.render_widget(Clear, pop);
