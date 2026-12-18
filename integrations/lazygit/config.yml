@@ -1,0 +1,51 @@
+gui:
+  border: rounded
+  showRandomTip: false
+  showCommandLog: false
+  animateExplosion: false
+  commitHashLength: 8
+  theme:
+    activeBorderColor: ['#efb3c3', bold]
+    inactiveBorderColor: ['#6e6a86']
+    searchingActiveBorderColor: ['#a7cdd6']
+    optionsTextColor: ['#cbbce7']
+    selectedLineBgColor: ['#3b344f']
+    inactiveViewSelectedLineBgColor: ['#2e2b42']
+    unstagedChangesColor: ['#f6bf91']
+    defaultFgColor: ['#e9e6f4']
+git:
+  autoFetch: false
+  disableForcePushing: true
+  log:
+    order: topo-order
+    showGraph: always
+update:
+  method: never
+disableStartupPopups: true
+promptToReturnFromSubprocess: false
+customCommands:
+  - key: '<f2>'
+    context: global
+    description: 'Alpaca Git · hub'
+    command: '"$ALPACA_GIT_BIN" hub'
+    output: terminal
+  - key: '<f3>'
+    context: global
+    description: 'Alpaca Git · repos'
+    command: '"$ALPACA_GIT_BIN" repos'
+    output: terminal
+  - key: '<f4>'
+    context: global
+    description: 'Alpaca Git · issues'
+    command: '"$ALPACA_GIT_BIN" issues'
+    output: terminal
+  - key: '<f5>'
+    context: global
+    description: 'Alpaca Git · prs'
+    command: '"$ALPACA_GIT_BIN" prs'
+    output: terminal
+  - key: '<f6>'
+    context: global
+    description: 'Alpaca Git · actions'
+    command: '"$ALPACA_GIT_BIN" actions'
+    output: terminal

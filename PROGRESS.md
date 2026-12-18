@@ -45,3 +45,6 @@ Lihat BENCHMARK.md untuk pengukuran 800 navigasi per versi, startup dengan dan t
 
 ## Alpaca Git · Phase 1 · 18 Desember 2026
 Inspeksi ~/backup di 7d25254, main bersih dua commit lokal di atas origin. git subtree split mempertahankan dua commit Feed sebagai 19207bc dan c0f5f50. Tree sumber identik dengan HEAD:apps/alpaca-feed. LICENSE MIT dari induk. Data XDG Feed tetap di tempat lama, simpan checksum pembanding sementara di /tmp/ag-db-before. Integrasi induk mencakup restore.py, apps/alpaca-feed/install.py, README.md dan REQUIREMENTS.md. Belum diganti. Git 2.53, gh 2.46 dengan dua akun, LazyGit 0.57, Neovim dan batcat lokal. gh api read-only mengonfirmasi LadybirdBrowser/ladybird#19106 terbuka. Langkah berikutnya uji migrasi lalu bangun hub dan wrapper.
+
+### Fondasi · migrasi terverifikasi
+3393cb5 memulai repo independen. Repo privat SweetAlpac4/alpaca-git diverifikasi lalu main di-push tanpa force. Build terkunci, 7 tes Rust dan smoke tmux di HOME sementara berhasil sebelum integrasi diubah. SHA-256 database asli identik. Keputusan reuse dan sumber dicatat di ARCHITECTURE.md.
