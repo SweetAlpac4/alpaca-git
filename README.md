@@ -1,85 +1,84 @@
-# Alpaca Feed
+# Alpaca Git
 
-Pembaca RSS, Atom dan aktivitas GitHub untuk terminal. Buka `alpaca-feed`, pilih kartu dengan `j` atau `k`, lalu tekan Enter untuk membaca. Tekan `a` dan masukkan URL feed untuk menambah sumber.
+Buka proyek lokal, periksa aktivitas di GitHub dan baca feed dalam satu terminal. Gunakan angka **1–8** untuk berpindah langsung, atau tekan **h** untuk memilih modul dari sidebar.
 
-![Alpaca Feed dengan kartu issue dan push di Ghostty](ghostty.png)
+![Hub di Ghostty dengan profil dan kalender kontribusi nyata](hub.png)
 
-[Tampilan sempit](ghostty-small.png) · [Teks dari tmux](preview.txt) · [Benchmark Newsboat](BENCHMARK.md) · [Catatan implementasi](PROGRESS.md)
+[Panduan Alpaca Feed](FEED.md) · [Benchmark](BENCHMARK.md) · [Arsitektur dan lisensi](ARCHITECTURE.md) · [Progres](PROGRESS.md)
 
 ## Instalasi
 
-Di Ubuntu, siapkan Rust dan Cargo modern, build-essential, pkg-config, libsqlite3-dev dan xdg-utils. Build diuji dengan rustc 1.99.1. Dari akar repo jalankan sebagai pengguna biasa.
+Siapkan Git, Rust stable dengan Cargo (diuji dengan rustc 1.99.1), Python 3.11+, build-essential, pkg-config dan libsqlite3-dev. Pakai LazyGit untuk Git lokal, gh untuk sesi GitHub, xdg-utils untuk URL Feed, curl untuk unduhan publik. bat atau batcat, delta dan Neovim bersifat opsional. Untuk clone privat, gunakan akun yang punya akses. Cek sesi dengan `gh auth status`.
 
 ```sh
-./restore.py --only alpaca-feed --install-deps
+gh repo clone SweetAlpac4/alpaca-git ~/alpaca-git
+cd ~/alpaca-git
+python3 install.py
 export PATH="$HOME/.local/bin:$PATH"
-alpaca-feed
+alpaca-git
 ```
 
-Installer memanggil Cargo dengan lockfile lalu memasang executable di `~/.local/bin/alpaca-feed`. Restore tanpa `--install-deps` berjalan luring. Jika hasil release lokal belum tersedia atau source lebih baru, installer menyalin kit ke `~/.local/share/alpaca-feed/<versi>/`. Peluncur mengompilasinya saat pertama dipakai, dengan target di direktori cache XDG. Siapkan akses crates.io atau cache Cargo lengkap untuk build pertama.
+Untuk memperbarui, jalankan `git pull --ff-only` lalu ulangi installer. Untuk menguji build tanpa menyentuh instalasi utama gunakan `python3 install.py --home /tmp/ag-test`. Installer memeriksa dua binary dan menyimpan file lama yang diganti di ~/.local/state/backup/. Biarkan kedua binary berdampingan. Uninstall cukup dengan menghapus kedua executable di ~/.local/bin/. Restore Alpaca Ecosystem mendukung `./restore.py --only alpaca-git --install-deps` dan opsi `--alpaca-git-rev SHA`.
 
-Untuk mencoba langsung dari folder ini gunakan `cargo run --locked --release`. Jalankan `alpaca-feed --offline` untuk membaca tanpa sinkronisasi. Tidak ada daemon. Untuk melepas aplikasi, hapus hanya peluncur di `~/.local/bin` jika ingin mempertahankan data.
-
-## Membaca
-
-Di 112 kolom atau lebih, pustaka, timeline dan preview terlihat bersamaan. Pada lebar 64–111 kolom, Enter dari timeline membuka preview penuh. Di bawah 64 kolom gunakan `h` dari timeline untuk membuka pustaka. Ukuran minimum 25×8. Kartu mengikuti lebar terminal. Judul panjang berpindah baris. Issue, pull request dan artikel menampilkan cuplikan hingga tiga baris. Push dan star menggunakan kartu ringkas. Jika tinggi terminal tidak cukup untuk seluruh judul, Enter membuka preview yang bisa digulir. Titik hijau menandai aktivitas yang belum dibaca. Tanda › dan garis merah muda mengikuti pilihan.
-
-Warna default mengikuti Rosé Pine Moon. Hanya kartu, dialog, dan maskot yang menggunakan latar berwarna. Ruang lain mengikuti transparansi terminal. Jika shell mengaktifkan NO_COLOR, coba `env -u NO_COLOR alpaca-feed` untuk melihat warna sekali tanpa mengubah konfigurasi shell.
-
-| Tombol | Tindakan |
-|---|---|
-| `j/k` atau ↓/↑ | Pilih feed, pindah kartu atau gulir isi sesuai panel |
-| `h/l` atau ←/→, Tab | Berpindah panel, Tab berputar kembali ke pustaka |
-| Enter, Esc | Buka pilihan atau terapkan input, kembali atau batalkan |
-| `r`, `R` | Refresh sumber kartu atau feed terpilih, refresh semua |
-| `/`, `f` | Cari teks, filter kategori RSS/Atom atau jenis aktivitas seperti Push dan PR merged |
-| `b`, `m` | Balik status bookmark atau sudah dibaca. Preview tidak mengubah status baca |
-| `o` | Buka URL sumber dengan perintah browser |
-| `a`, `e`, `d` | Tambah URL, ganti nama, hapus. Pilih subscription di pustaka untuk dua tindakan terakhir |
-| `?`, `q` | Bantuan dan keluar |
-
-Pilih GitHub untuk melihat aktivitas, RSS Feeds untuk artikel biasa, atau satu subscription untuk membatasi sumber. Pencarian dan kategori dapat digabung. Esc di timeline membersihkan keduanya. Pencarian SQLite mengabaikan kapitalisasi ASCII. Menghapus subscription juga menghapus artikel dan bookmark miliknya setelah konfirmasi.
-
-## Impor dan ekspor
+## Dari terminal
 
 ```sh
-alpaca-feed --import-newsboat ~/.newsboat/urls
-alpaca-feed --import-opml subscriptions.opml
-alpaca-feed --export-opml alpaca-export.opml
+alpaca-git
+alpaca-git feed                       # sama dengan alpaca-feed
+alpaca-git local ~/alpaca-git
+alpaca-git repos
+alpaca-git issues LadybirdBrowser/ladybird#19106
+alpaca-git prs --repo OWNER/REPO
+alpaca-git actions --repo OWNER/REPO
+alpaca-git inbox
+alpaca-git --offline
+alpaca-feed --offline
 ```
 
-Sesuaikan lokasi file Newsboat, misalnya `~/.config/newsboat/urls`. Importer hanya membaca file, mengambil URL HTTP(S) dan nama `"~Nama feed"`, serta mengabaikan query, perintah, tag dan URL duplikat. OPML mengimpor outline bertingkat sebagai daftar datar. Ekspor membuat berkas baru berisi nama dan URL. Hindari URL berisi rahasia karena URL tersimpan di SQLite dan ikut diekspor.
+Prioritas target adalah --repo, remote origin GitHub dari direktori aktif, lalu repository di TOML. Di luar repo tanpa target, Issues dan PR menampilkan karya akun. Kartu **My open issues and pull requests** di Hub memuat ringkasan lintas repo, notifikasi belum dibaca, run terbaru pada target dan aktivitas saat diminta. Kalender memerlukan gh dengan akses GraphQL. Akses publik GitHub dan Feed tetap tersedia tanpa login. GitHub CLI menangani kredensial dan izin. Mode publik menggunakan username konfigurasi. Untuk login kedaluwarsa periksa `gh auth status` dan pulihkan sesi melalui gh.
 
-## Konfigurasi dan data
+| Konteks | Tombol |
+|---|---|
+| Navigasi | j/k pilih atau gulir, h/l atau Tab pindah panel, Enter buka, Esc kembali, q keluar |
+| Global | : nama modul, ? bantuan, / filter teks, r muat ulang, A ganti akun gh secara global |
+| Repos | O buka owner/repo, S cari di GitHub, s starred, f favorit, F daftar favorit, c clone ke direktori aktif |
+| Lokal | g LazyGit, v Neovim dengan konfigurasi LazyVim pengguna, b lihat file dengan bat atau patch dengan delta jika tersedia |
+| Review | t lacak atau lepas owner/repo#nomor, T daftar, S pencarian GitHub termasuk is:open dan label, n buat dari daftar dengan target repo |
+| Issue | c komentar, e edit milik sendiri, X tutup, U buka kembali |
+| PR | Enter untuk percakapan, file, review dan CI. V review berupa komentar, c komentar, C checkout, M merge |
+| Actions | Enter workflow lalu d dispatch. Pada run, X cancel dan R ulangi job gagal. w pantau run atau job, D unduh artifact atau aset rilis terpilih |
+| Inbox | / ketik nama repo atau alasan notifikasi, Enter buka target, m tandai dibaca |
+| LazyGit | F2 Hub, F3 Repos, F4 Issues, F5 PR, F6 Actions. q kembali. Konfigurasi khusus terpisah dari LazyGit biasa |
 
-Semua opsi punya nilai awal di [default.toml](default.toml). Buat `~/.config/alpaca-feed/config.toml` untuk mengubah sebagian opsi. Contoh berikut menonaktifkan kucing oren dan memindahkan tombol tambah.
+Pada 112 kolom ke atas tersedia tiga panel. Ukuran 64–111 kolom memakai dua panel, dan di bawah 64 satu panel. Tekan l untuk membuka preview dan Esc untuk kembali. Minimum Hub 28×10. Untuk membuka dari tmux gunakan `tmux new-window -c '#{pane_current_path}' alpaca-git`. Dari desktop gunakan `ghostty -e alpaca-git`. Contoh integrasi opsional tersedia di [integrations](integrations/). Tidak ada perubahan otomatis pada dotfiles.
+
+## Menulis dengan aman
+
+Draf dibuka memakai $EDITOR atau nvim. Gunakan executable dan argumen sederhana tanpa ekspansi shell. Untuk issue tulis judul pada baris pertama lalu isi. Untuk PR tulis judul, branch sumber yang sudah di-push, branch tujuan, lalu deskripsi. Dispatch memakai JSON dengan ref dan inputs, misalnya `{"ref":"dev","inputs":{"target":"test"}}`. Simpan draf lalu keluar dari editor. Draf kosong atau tidak berubah dibatalkan. Periksa akun, target dan isi dengan j/k, tekan y untuk menyetujui atau Esc untuk membatalkan. Identitas gh diperiksa ulang sebelum pengiriman. Perubahan di dalam LazyGit mengikuti kontrol bawaan LazyGit. Auto-fetch dan force push dimatikan di profil khusus.
+
+## Data dan batasan
+
+Konfigurasi opsional ~/.config/alpaca-git/config.toml dapat diisi seperti ini.
 
 ```toml
-mascot = false
-refresh_minutes = 60
-browser = ["xdg-open"]
-
-[keys]
-add = "+"
+roots = ["~/projects"]
+repository = "SweetAlpac4/alpaca-git"
+username = "SweetAlpac4"
 ```
 
-Gunakan karakter unik untuk tiap pintasan. Tombol khusus seperti Enter, Esc dan Tab tetap. Perintah browser berupa daftar argumen, URL ditambahkan terakhir tanpa shell. Pada pembuatan database pertama, `github_username` mengisi subscription publik SweetAlpac4. Atur ke string kosong sebelum pemakaian pertama untuk mulai kosong. Setelah itu, kelola feed lewat pustaka. Tidak ada token atau akses REST. Isi dan status bergantung pada data Atom. Issue panjang dan pesan commit bisa terpotong oleh GitHub. Gunakan `o` untuk versi lengkap. Aktivitas yang belum dikenal memakai kartu Activity.
+Hanya direktori aktif, worktree terakhir, roots dan anak langsungnya diperiksa, maksimal 2.000 entri per root. Tema dan maskot bersama berasal dari ~/.config/alpaca-feed/config.toml dan [default.toml](default.toml). Database, subscription, bookmark dan status baca Feed tetap memakai jalur lama. Aplikasi menghormati direktori XDG absolut.
 
-- `~/.local/share/alpaca-feed/feed.sqlite3` menyimpan subscription, status baca, bookmark, artikel, validator HTTP dan waktu tunggu. Cadangkan file ini saat aplikasi tertutup.
-- `~/.cache/alpaca-feed/` menampung file sementara SQLite dan hasil build peluncur bila diperlukan. Program menghormati XDG_CONFIG_HOME, XDG_DATA_HOME dan XDG_CACHE_HOME absolut.
-- Sinkronisasi otomatis setiap 30 menit, termasuk saat startup jika cache kedaluwarsa. Nilai 0 mematikan interval berkala. Feed baru tetap dimuat. Waktu relatif dihitung ulang saat tampilan berubah.
-- Maksimum tiga request bersamaan, 20 detik per request, 4 MiB per respons, 500 entri pertama dan 128 KiB teks per artikel. ETag dan Last-Modified menghemat transfer. Kegagalan menunda percobaan berikutnya secara eksponensial mulai 30 detik. Pembatasan server mengikuti Retry-After atau waktu reset bila tersedia. Coba `r` setelah waktu tunggu habis atau tunggu jadwal berikutnya.
-- Pembersihan setelah sinkronisasi berhasil mempertahankan 2.000 artikel terbaru secara global dan membuang yang tidak terlihat lagi selama 90 hari. Bookmark dikecualikan. Deduplikasi per subscription memakai ID atau URL artikel. Aktivitas GitHub memakai ID event agar beberapa event pada repo yang sama tetap terpisah.
+Hub menyimpan favorit, pelacakan dan 30 worktree terakhir di ~/.local/share/alpaca-git/workspace.sqlite3 dalam direktori 0700. Penanda lokal berlaku untuk pengguna OS. Profil dan indeks repositori yang tersimpan dibatasi 24 halaman, 128 KiB per halaman, umur 30 hari. Saat offline gunakan username sesuai login yang pernah dimuat. Isi issue, Inbox, kode dan log GitHub perlu jaringan. Daftar API memakai halaman pertama. Cari atau gunakan target spesifik untuk item lain. Patch besar bisa dipotong GitHub. Pemantauan w membaca status step secara adaptif setiap 10–60 detik dan berhenti setelah selesai. Log teks tersedia melalui gh setelah job selesai. Tidak ada streaming baris log job yang masih berjalan.
 
-## Pengembangan
+## Verifikasi
 
 ```sh
 cargo fmt --check
 cargo test --locked --release
-cargo build --locked --release
+cargo build --locked --release --bins
 python3 tests/smoke.py tests/github.atom
+python3 tests/workspace.py
+python3 tests/migration.py
 ```
 
-Uji integrasi memakai Python 3.11+, server loopback dan socket tmux terpisah dengan HOME sementara. Fixture dua entri disederhanakan dari pola Atom publik. Lihat [benchmark](BENCHMARK.md) untuk mengukur dengan feed lengkap.
-
-Loop terminal ada di `main.rs`, interaksi dan antrean di `app.rs`, panel di `ui.rs` dan pengukuran serta pengguliran kartu di `cards.rs`. Aplikasi menyimpan hasil rendering teks kartu yang terlihat dan maksimal satu tetangga di setiap sisi. Perubahan data dan ukuran terminal membatalkan cache tampilan. Tidak ada timer animasi. HTTP memakai Reqwest dengan rustls dan dua worker Tokio. Parsing dijalankan di luar loop input. `parse.rs` memakai feed-rs, quick-xml untuk batas kedalaman XML dan html-escape untuk entitas. `exchange.rs` memakai kembali quick-xml untuk OPML. Chrono menangani tanggal lokal dan httpdate menangani Retry-After. `db.rs` memakai SQLite sistem melalui rusqlite. Fitur bawaan Ratatui dan Reqwest dinonaktifkan agar hanya backend dan protokol yang dipakai ikut dibangun.
+Tes tmux terisolasi memakai server HTTP lokal dan gh tiruan. Tes migrasi juga menerima path database lama untuk memeriksa salinan sementara secara read-only. Lihat [hasil pengukuran](BENCHMARK.md).

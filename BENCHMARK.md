@@ -1,3 +1,36 @@
+# Alpaca Git · 18 Desember 2026
+
+Pengukuran lokal pada Intel N100, Ubuntu 26.04.1, empat core dan RAM sekitar 7 GiB. Kedua binary release di-strip. Median tiga putaran per kolom dalam PTY Linux 137×34. Waktu awal dihitung sampai tulisan Workspace pertama. Hasil jaringan masuk kemudian. CPU dihitung dari selisih tick /proc/PID/stat selama lima detik, RSS dan PSS dari /proc/PID/smaps_rollup. Nilai 0,0% berarti tidak ada tick CPU yang terukur selama jendela tersebut.
+
+| Proses | Awal ms | CPU idle % | RSS idle KiB | PSS idle KiB | PSS sinkronisasi KiB | Ukuran byte |
+|---|---:|---:|---:|---:|---:|---:|
+| Hub online | 13,29 | 0,0 | 8576 | 5035 | 4773 | 4479320 |
+| Hub offline dengan cache | 15,01 | 0,0 | 8280 | 4697 | — | 4479320 |
+| gh api user | — | — | — | — | 33982 | — |
+| LazyGit | — | 0,0 | 29104 | 27028 | — | — |
+| Wrapper CLI saat LazyGit aktif | — | — | 6868 | 3255 | — | — |
+
+Uji Hub online mencakup satu awal tanpa cache, dua awal dengan cache dan login gh aktif. Puncak sinkronisasi adalah sampel maksimum tiap putaran sebelum pesan Connected, interval sekitar 20 ms. Pengukuran idle setelah kartu profil selesai dirender bisa lebih tinggi. Puncak RSS sinkronisasi Hub 8316 KiB. Waktu respons server tidak termasuk startup. Pengukuran gh dilakukan terpisah lewat permintaan identitas yang sama setiap sekitar 5 ms, median puncak RSS 35808 KiB. Biaya CLI lain seperti pembacaan log bisa berbeda. Anggaran 20 MiB berlaku untuk Hub idle saja. LazyGit dijalankan melalui alpaca-git local --offline dengan setsid -c untuk menyediakan /dev/tty. Tes memeriksa proses anak sudah berakhir setelah q. Lingkungan berbeda dari sesi Ghostty interaktif.
+
+## Feed setelah migrasi
+
+| Proses | Awal ms | CPU idle % | RSS idle KiB | PSS idle KiB | RSS refresh KiB | PSS refresh KiB | Ukuran byte |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| alpaca-feed | 10,02 | 0,0 | 9404 | 5855 | 10708 | 6932 | 6452728 |
+| Newsboat 2.38 | 23,26 | 0,0 | 17692 | 7031 | 19412 | 8208 | 4690352 |
+
+Metode replay di bawah, snapshot SweetAlpac4.atom 30 entri dengan SHA-256 143391e91b57ebd2bd51d45ac5c3e4c57dca89f941441259ad38df678f3b88ea. Startup Feed 9,95–13,23 ms, Newsboat 11,58–29,92 ms. Dibanding baseline 9,48 ms dan 5,65 MiB, median Feed bertambah 0,54 ms dan sekitar 0,07 MiB. Selisih ini kecil terhadap variasi antarputaran. Binary Feed lebih besar dari Newsboat meski PSS lebih rendah pada beban ini.
+
+Untuk mengulang dari direktori Git yang berisi kedua binary hasil build, jalankan perintah berikut. Opsi --online hanya membaca profil. Gunakan snapshot lokal yang sama untuk kedua reader.
+
+```sh
+cargo build --release --locked --bins
+python3 tests/hub_bench.py --online
+python3 tests/bench.py /path/to/SweetAlpac4.atom
+```
+
+---
+
 # Alpaca Feed dan Newsboat · 18 Desember 2026
 
 Tiga pengulangan per program pada Intel N100 empat core, RAM 7.060.500 KiB, Ubuntu 26.04.1 LTS x86-64. Alpaca Feed 0.1.0 release dengan simbol di-strip, rustc 1.99.1 dan Newsboat 2.38.0 dari /usr/bin. Hasil berikut adalah median tiap kolom.
