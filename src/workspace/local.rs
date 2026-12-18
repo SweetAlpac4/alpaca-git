@@ -192,7 +192,7 @@ impl Store {
                 Item::new(
                     p.file_name().unwrap_or_default().to_string_lossy(),
                     p.display().to_string(),
-                    "Open in LazyGit. Press v for Neovim.",
+                    "Enter Alpaca Mode · L LazyGit · v Neovim",
                     Target::new("git").path(p.to_string_lossy()),
                 )
             })

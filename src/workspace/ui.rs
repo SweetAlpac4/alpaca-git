@@ -261,7 +261,9 @@ pub fn draw(f: &mut Frame, a: &mut App) {
         _ if matches!(a.page.kind.as_str(), "files" | "file" | "readme") => {
             "b syntax viewer   l preview   Esc back"
         }
-        _ if a.page.kind == "local" => "Enter LazyGit   v Neovim   / filter   Esc back   ? help",
+        _ if a.page.kind == "local" => {
+            "Enter Alpaca Mode   L LazyGit   v Neovim   / filter   Esc back   ? help"
+        }
         _ if matches!(
             a.page.kind.as_str(),
             "repos" | "stars" | "repo" | "find" | "favorites"
@@ -311,7 +313,7 @@ pub fn draw(f: &mut Frame, a: &mut App) {
         let h = (r.height - 2).min(if a.dialog == "Help" { 16 } else { 8 });
         let pop = Rect::new((r.width - w) / 2, (r.height - h) / 2, w, h);
         let msg=match a.dialog.as_str(){
- "Help"=>"1–8  modules    h/l  panels    j/k  move    Tab  cycle\nEnter  open    Esc  back    q  quit\n/  filter    r  refresh    :  commands\nLocal Git   v editor   Enter LazyGit\nLazyGit   F2 Hub   F3 repos   F4 issues   F5 PRs   F6 Actions\nO open repo   S GitHub search    f favorite    F favorites\ns stars    t track owner/repo#number    T tracked\nA switch gh account   n create issue or PR   c comment\nV review   M merge   C checkout   w monitor   D download".to_string(),
+ "Help"=>"1–8  modules    h/l  panels    j/k  move    Tab  cycle\nEnter  open    Esc  back    q  quit\n/  filter    r  refresh    :  commands\nLocal Git   v editor   Enter Alpaca Mode   L LazyGit\nLazyGit   F2 Hub   F3 repos   F4 issues   F5 PRs   F6 Actions\nO open repo   S GitHub search    f favorite    F favorites\ns stars    t track owner/repo#number    T tracked\nA switch gh account   n create issue or PR   c comment\nV review   M merge   C checkout   w monitor   D download".to_string(),
  "Commands"=>format!("{}▏\n\nhub   feed   local   repos   issues   prs   actions   inbox",a.input),
  _=>format!("{}▏\n\nEnter apply    Esc back",a.input)};
         f.render_widget(Clear, pop);

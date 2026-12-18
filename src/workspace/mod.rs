@@ -2,6 +2,7 @@ mod api;
 mod local;
 mod read;
 mod ui;
+mod worktree;
 mod write;
 use crate::{Result, config::Config};
 use crossterm::event::{Event, EventStream, KeyCode as K, KeyEventKind, KeyModifiers};
@@ -598,7 +599,7 @@ impl App {
                 }
                 .into()
             }
-            K::Char('v' | 'g') if self.page.kind != "local" => {
+            K::Char('v' | 'g' | 'L') if self.page.kind != "local" => {
                 let repo = self.repository();
                 let path = self
                     .store
@@ -607,8 +608,12 @@ impl App {
                     .find(|p| local::origin(p).as_deref() == Some(&repo))
                     .ok_or("No local match in configured roots")?;
                 return Ok(Some(
-                    Target::new(if k == K::Char('g') { "git" } else { "vim" })
-                        .path(path.to_string_lossy()),
+                    Target::new(match k {
+                        K::Char('g') => "git",
+                        K::Char('L') => "lazy",
+                        _ => "vim",
+                    })
+                    .path(path.to_string_lossy()),
                 ));
             }
             K::Char('?') => self.dialog("Help"),
@@ -627,9 +632,12 @@ impl App {
                     }
                 }
             }
-            K::Char('v') if self.page.kind == "local" => {
+            K::Char('v' | 'L') if self.page.kind == "local" => {
                 if let Some(row) = self.selected() {
-                    return Ok(Some(Target::new("vim").path(&row.next.path)));
+                    return Ok(Some(
+                        Target::new(if k == K::Char('L') { "lazy" } else { "vim" })
+                            .path(&row.next.path),
+                    ));
                 }
             }
             _ => {}
@@ -650,7 +658,7 @@ impl App {
                 }
                 cmd.status()?;
             }
-            "git" => self.store.lazy(t.path.as_ref(), self.offline)?,
+            "lazy" => self.store.lazy(t.path.as_ref(), self.offline)?,
             "vim" => {
                 Command::new("nvim").current_dir(t.path).arg(".").status()?;
             }
@@ -719,7 +727,15 @@ pub fn launch() -> Result<()> {
             PathBuf::from(args.remove(0)).canonicalize()?
         };
         if p.join(".git").exists() {
-            return store.lazy(&p, offline);
+            if !args.is_empty() {
+                return Err("Unexpected arguments".into());
+            }
+            return tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()?
+                .block_on(worktree::open(&store, &p, &cfg, offline));
+        } else if p != store.cwd {
+            return Err("Expected a Git worktree".into());
         }
     }
     let initial = if matches!(module.as_str(), "issues" | "prs") && !args.is_empty() {
@@ -813,11 +829,15 @@ async fn run(a: &mut App, mut rx: mpsc::UnboundedReceiver<Message>) -> Result<()
         if let Some(t) = cmd {
             if matches!(
                 t.kind.as_str(),
-                "git" | "vim" | "feed" | "proposal" | "source"
+                "git" | "lazy" | "vim" | "feed" | "proposal" | "source"
             ) {
                 drop(input);
                 ratatui::restore();
-                let r = a.external(t);
+                let r = if t.kind == "git" {
+                    worktree::open(&a.store, t.path.as_ref(), &a.cfg, a.offline).await
+                } else {
+                    a.external(t)
+                };
                 terminal = ratatui::try_init()?;
                 input = EventStream::new();
                 if let Err(e) = r {

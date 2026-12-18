@@ -68,3 +68,12 @@ Interaksi fdaf096. Tambah cache indeks repos dan profil 30 hari dalam direktori 
 Rilis teruji 75a396f sudah di-push ke main privat, diambil ulang lewat Git dengan helper gh dan dibangun ke HOME sementara. Kedua TUI dari checkout remote membuka tampilan offline dan keluar normal. Setelah verifikasi, commit lokal 0bfb0a3 di ~/backup mengganti salinan source dengan bridge yang dipatok ke 75a396f. Revisi eksplisit, alias alpaca-git, nama lama, bootstrap saat pemakaian pertama, instalasi segera dan perlindungan executable lama diuji. Seluruh 16 tes restore lulus. Repo backup belum di-push.
 
 Installer memasang dua binary di ~/.local/bin dengan cadangan Feed lama di ~/.local/state/backup. Uji tmux memakai direktori data terisolasi dan binary terpasang, dari Hub ke Feed, kembali, ke LazyGit, kembali, palet repos, lalu keluar tanpa proses tersisa. SHA-256 database Feed asli konsisten sepanjang migrasi. Artefak kompilasi lama dipindahkan ke ~/.cache/alpaca-feed-legacy-OZofHN. Untuk rebuild lokal di mesin ini tambahkan ~/.cache/mayrell-build/rust/bin ke PATH dan gunakan CARGO_HOME=~/.cache/mayrell-build/cargo. Tidak mengubah dotfiles. Saat memperbarui rilis lakukan pengujian di HOME sementara, verifikasi SHA remote sebelum mengganti REVISION. Commit catatan ini hanya memperbarui dokumentasi.
+
+### Local Git · dua mode · awal
+Titik awal ea36930. Jalur local langsung, pilihan Hub, recent worktree dan g sebelumnya memanggil Store::lazy. Rencana gunakan modul workspace/worktree untuk status porcelain v2, kartu Git dan operasi CLI. Gunakan L untuk menyerahkan terminal ke profil LazyGit lama. Pisahkan tes perubahan Git di HOME sementara dengan bare remote lokal. Belum ada perubahan instalasi.
+
+### Repositories · awal
+Permintaan lanjutan mencakup katalog, navigasi cabang dan file, renderer bersama dan gambar opsional. Evaluasi lokal menemukan batcat 0.25.0, Glow 2.1.1, kitten 0.45.0. pulldown-cmark 0.13.6 dan ansi-to-tui 9.0.0 MIT tersedia.
+
+### Local Git · implementasi dan tes
+Alpaca Mode aktif lewat local, daftar worktree, g dan recent. L membuka LazyGit. tests/local_git.py dengan HOME terisolasi dan remote file lokal lulus untuk diff, multiselect, unstage, commit, fetch/pull/push, branch, stash, resize, palet dan kembali dari LazyGit. Temuan uji awal, --literal-pathspecs global mengganggu pembersihan untracked oleh stash. Batasi flag tersebut pada perintah path. Benchmark dan screenshot menyusul sesudah Repositories.
