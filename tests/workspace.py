@@ -215,10 +215,15 @@ def run(home):
         chart = [line for line in screen().splitlines()
                  if line.lstrip().startswith(('Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'))]
         assert chart and any('◆' in line for line in chart), chart
-        assert set('·▂▄▆█').issubset(''.join(chart)), chart
+        cells = ''.join(line.lstrip()[5:] for line in chart)
+        assert set('▂▄▆█').issubset(cells) and '·' not in cells, chart
 
     see('◆ 2025-12-31   4 contributions')
     marks()
+    press('Up', 'Up', 'Up', 'Up')
+    see('◆ 2025-12-27   0 contributions')
+    marks()
+    press('End')
     tm('resize-window', '-x', '46', '-y', '15')
     press('w')
     marks()

@@ -17,16 +17,25 @@ Pada repo uji sementara yang sama, tekan L untuk memulai LazyGit. Median tiga pe
 
 ### Keterbacaan Garden di Ghostty
 
-Ghostty 1.4.0 dijalankan di Xvfb dengan konfigurasi aktif Rosé Pine Moon, shader statis, dan `minimum-contrast = 3`. Capture lebar 150×36 dan panel tmux 46×15 memakai salinan cache akun yang sama. Kalender lama menampilkan sel putih pada konfigurasi ini. Kedua capture versi baru menampilkan titik redup dan empat tinggi blok berwarna. Total 428 dan tanggal pilihan 18 Desember dengan 44 kontribusi terbaca pada kedua ukuran. Regresi tmux dengan data uji mencakup 126×31, 46×15, dan 30×10.
+Ghostty 1.4.0 dijalankan di Xvfb dengan konfigurasi aktif Rosé Pine Moon, shader statis, dan `minimum-contrast = 3`. Capture lebar 150×36 dan panel tmux 46×15 memakai salinan cache akun yang sama. Versi awal 4256232 menampilkan sel putih pada konfigurasi ini. Revisi c7119f1 memakai titik untuk hari kosong dan blok bertingkat untuk hari aktif. Capture terbaru menampilkan hari kosong sebagai latar kartu dan mempertahankan keempat warna blok aktif. Total 429 dan tanggal pilihan 18 Desember dengan 45 kontribusi terbaca pada kedua ukuran. Regresi tmux dengan data uji mencakup 126×31, 46×15, dan 30×10.
 
 Benchmark Garden offline memakai salinan cache yang sama untuk kedua binary, PTY 137×34, dan tiga peluncuran per versi dalam urutan AB, BA, AB. Waktu siap diukur sampai judul kalender masuk ke PTY. Idle diukur selama lima detik per peluncuran.
 
 | Build | Median siap ms | CPU idle % | Median RSS KiB | Median PSS KiB | Ukuran byte |
 |---|---:|---:|---:|---:|---:|
 | 4256232 | 13,90 | 0,0 | 8616 | 5112 | 5449448 |
-| Simbol bertingkat | 9,98 | 0,0 | 8812 | 5264 | 5448344 |
+| c7119f1 | 9,98 | 0,0 | 8812 | 5264 | 5448344 |
 
 PSS median bertambah 152 KiB dan tidak ada tick CPU idle yang terukur. Waktu siap berkisar 11,07–16,12 ms pada build lama dan 7,73–12,02 ms pada build baru.
+
+Perbandingan ulang memakai salinan cache terbaru, dengan metode PTY dan urutan yang sama.
+
+| Build | Median siap ms | CPU idle % | Median RSS KiB | Median PSS KiB | Ukuran byte |
+|---|---:|---:|---:|---:|---:|
+| c7119f1 | 8,00 | 0,0 | 8816 | 5176 | 5448344 |
+| Sel kosong pada tingkat nol | 12,76 | 0,0 | 8780 | 5263 | 5448024 |
+
+Waktu siap berkisar 6,68–13,66 ms pada c7119f1 dan 6,97–14,10 ms pada revisi sel kosong. Median PSS bertambah 87 KiB dan tidak ada tick CPU idle yang terukur.
 
 ### Akurasi kalender
 

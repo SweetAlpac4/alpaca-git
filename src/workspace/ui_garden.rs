@@ -3,7 +3,7 @@ use chrono::{Datelike, Duration, Local};
 use ratatui::style::Color;
 // Distinct heights encode activity even when a terminal overrides the foreground.
 const LEVELS: [(&str, Color); 5] = [
-    ("·", Color::Rgb(145, 140, 170)),
+    (" ", Color::Reset),
     ("▂", Color::Rgb(99, 170, 170)),
     ("▄", Color::Rgb(114, 198, 168)),
     ("▆", Color::Rgb(160, 224, 163)),
@@ -185,10 +185,10 @@ pub(super) fn draw(f: &mut Frame, a: &App, r: Rect, g: &garden::Garden) {
         selection.push(if labeled {
             Span::styled("     0  ", c("muted"))
         } else {
-            Span::raw("  ")
+            Span::styled("  0 ", c("muted"))
         });
-        for (i, _) in LEVELS.iter().enumerate() {
-            if i > 0 {
+        for i in 1..LEVELS.len() {
+            if i > 1 {
                 selection.push(Span::raw(" "));
             }
             selection.push(activity_mark(i as u8));
