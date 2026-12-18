@@ -98,3 +98,8 @@ e5768f8 renderer dan dependensi terkunci. Tambah pemeriksaan status worktree di 
 
 ### Dokumentasi publikasi
 Panduan instalasi, pembaruan, dan restore ditautkan dari README. Capture Ghostty baru memakai installer di direktori sementara serta diff dari worktree uji. Kedua perintah diuji dengan --help setelah pemasangan.
+
+### Contribution Garden · kontras Ghostty
+Sesi dilanjutkan dari perubahan lokal di `ui_garden.rs` dan screenshot lebar. Binary terpasang dari 4256232 masih mereproduksi kotak putih pada Ghostty 1.4.0. Seluruh mode Garden kini memakai titik redup dan empat tinggi blok sesuai tingkat GitHub. Split pendek mengikuti tanggal pilihan dengan menampilkan bagian kalender yang muat. Capture lebar 150×36 dan split tmux 46×15 menggunakan konfigurasi Ghostty aktual di Xvfb dengan Rosé Pine Moon, shader statis, dan minimum-contrast 3. Salinan cache menghasilkan total 428 dan 44 untuk 18 Desember pada kedua ukuran.
+
+Cargo fmt, 12 unit test Rust, regresi workspace di tmux, Local Git, smoke Feed, dan migrasi idempoten dengan salinan database lulus. Pada tiga putaran benchmark offline, median PSS naik dari 5112 ke 5264 KiB dengan nol tick CPU idle terukur. Binary baru terpasang di `~/.local/bin/alpaca-git` dan identik dengan hasil release (SHA-256 `265e7bbc87ccc9fe37b494f0429ef041b25f80f7dbc390b50661c55615086424`). Pin restore mengikuti SHA `main` yang diverifikasi di remote.

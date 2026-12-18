@@ -15,6 +15,19 @@ Garden dihitung sampai judul kalender, Local sampai Recent commits di repo uji e
 
 Pada repo uji sementara yang sama, tekan L untuk memulai LazyGit. Median tiga pengukuran LazyGit 28.788 KiB RSS, 26.708 KiB PSS dan 0,0% CPU idle. Proses Alpaca Mode yang menunggu memakai 8.764 KiB RSS dan 5.093 KiB PSS. Setelah q, alat uji menunggu pembacaan ulang repo selesai sebelum menutup Alpaca Mode. Ketiga putaran kembali dan keluar tanpa proses tersisa.
 
+### Keterbacaan Garden di Ghostty
+
+Ghostty 1.4.0 dijalankan di Xvfb dengan konfigurasi aktif Rosé Pine Moon, shader statis, dan `minimum-contrast = 3`. Capture lebar 150×36 dan panel tmux 46×15 memakai salinan cache akun yang sama. Kalender lama menampilkan sel putih pada konfigurasi ini. Kedua capture versi baru menampilkan titik redup dan empat tinggi blok berwarna. Total 428 dan tanggal pilihan 18 Desember dengan 44 kontribusi terbaca pada kedua ukuran. Regresi tmux dengan data uji mencakup 126×31, 46×15, dan 30×10.
+
+Benchmark Garden offline memakai salinan cache yang sama untuk kedua binary, PTY 137×34, dan tiga peluncuran per versi dalam urutan AB, BA, AB. Waktu siap diukur sampai judul kalender masuk ke PTY. Idle diukur selama lima detik per peluncuran.
+
+| Build | Median siap ms | CPU idle % | Median RSS KiB | Median PSS KiB | Ukuran byte |
+|---|---:|---:|---:|---:|---:|
+| 4256232 | 13,90 | 0,0 | 8616 | 5112 | 5449448 |
+| Simbol bertingkat | 9,98 | 0,0 | 8812 | 5264 | 5448344 |
+
+PSS median bertambah 152 KiB dan tidak ada tick CPU idle yang terukur. Waktu siap berkisar 11,07–16,12 ms pada build lama dan 7,73–12,02 ms pada build baru.
+
 ### Akurasi kalender
 
 Sampel 18 Desember pukul 23 WIB. GraphQL viewer dan [profil publik](https://github.com/SweetAlpac4) sama-sama menampilkan total 414, 370 tanggal, 53 pekan dan 370 tingkat warna yang sama. Sebanyak 366 hitungan harian sama persis. Pada 4, 6, 8 dan 9 Desember, GraphQL melaporkan 5, 17, 6 dan 15 sedangkan profil publik 6, 16, 7 dan 14. Kueri terpisah untuk setiap tanggal mengonfirmasi hasil GraphQL. Penetapan rentang UTC eksplisit tidak mengubah selisihnya. Penyebab perbedaan belum diketahui. Garden memakai data GraphQL. Detail 18 Desember menunjukkan 30, sama dengan sel kalender. Statistik saat capture menunjukkan 65 pada minggu berjalan, 210 bulan berjalan serta streak aktif dan terpanjang 26 hari dalam rentang itu.

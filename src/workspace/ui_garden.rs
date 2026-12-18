@@ -1,15 +1,28 @@
 use super::*;
 use chrono::{Datelike, Duration, Local};
 use ratatui::style::Color;
-const GREEN: [Color; 5] = [
-    Color::Rgb(61, 68, 82),
-    Color::Rgb(68, 106, 99),
-    Color::Rgb(80, 146, 121),
-    Color::Rgb(119, 191, 149),
-    Color::Rgb(189, 237, 184),
+// Distinct heights encode activity even when a terminal overrides the foreground.
+const LEVELS: [(&str, Color); 5] = [
+    ("·", Color::Rgb(145, 140, 170)),
+    ("▂", Color::Rgb(99, 170, 170)),
+    ("▄", Color::Rgb(114, 198, 168)),
+    ("▆", Color::Rgb(160, 224, 163)),
+    ("█", Color::Rgb(220, 247, 173)),
 ];
 
-fn chart(f: &mut Frame, r: Rect, a: &App, g: &garden::Garden) {
+fn level(index: u8) -> (&'static str, Color) {
+    LEVELS[usize::from(index).min(LEVELS.len() - 1)]
+}
+
+fn activity_mark(index: u8) -> Span<'static> {
+    let (symbol, color) = level(index);
+    Span::styled(symbol, color)
+}
+
+fn chart(f: &mut Frame, r: Rect, a: &App, g: &garden::Garden) -> u16 {
+    if r.height < 2 {
+        return 0;
+    }
     let c = |k| a.cfg.color(k);
     let pad = g.first().weekday().num_days_from_sunday() as usize;
     let n = (pad + g.cells.len()).div_ceil(7);
@@ -17,46 +30,9 @@ fn chart(f: &mut Frame, r: Rect, a: &App, g: &garden::Garden) {
     let week = (selected + pad) / 7;
     let step = if r.width as usize >= n * 2 + 5 { 2 } else { 1 };
     let visible = ((r.width as usize - 5) / step).min(n);
-    // Two days per cell on short split panes when expanding the calendar.
-    if a.full && visible < n && (r.height as usize) < n.div_ceil(visible) * 9 - 1 {
-        let columns = r.width as usize - 1;
-        let bands = n.div_ceil(columns);
-        let available = (r.height as usize / 5).max(1);
-        let from = (week / columns + 1).saturating_sub(available);
-        for band in from..(from + available).min(bands) {
-            let first = band * columns;
-            let y = ((band - from) * 5) as u16;
-            let date = g.first() + Duration::days((first * 7).saturating_sub(pad) as i64);
-            line(
-                f,
-                r,
-                y,
-                Line::styled(date.format("%d %b %Y").to_string(), c("muted")),
-            );
-            for day in 0..4 {
-                let mut spans = Vec::new();
-                for j in first..(first + columns).min(n) {
-                    let color = |offset: usize| {
-                        if offset == 7 {
-                            return c("card");
-                        }
-                        let Some(i) = (j * 7 + offset).checked_sub(pad) else {
-                            return c("card");
-                        };
-                        if i == selected {
-                            return c("pink");
-                        }
-                        g.cells
-                            .get(i)
-                            .map_or(c("card"), |v| GREEN[(v.2 as usize).min(4)])
-                    };
-                    spans.push(Span::styled("▀", color(day * 2)).bg(color(day * 2 + 1)))
-                }
-                line(f, r, y + day as u16 + 1, Line::from(spans))
-            }
-        }
-        return;
-    }
+    // Keep one glyph per date, even when only a window of weeks fits.
+    let days = usize::from(r.height - 1).min(7);
+    let first_day = ((selected + pad) % 7 + 1).saturating_sub(days);
     let bands = if a.full {
         ((r.height as usize + 1) / 9)
             .max(1)
@@ -88,17 +64,19 @@ fn chart(f: &mut Frame, r: Rect, a: &App, g: &garden::Garden) {
         for (day, label) in ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
             .iter()
             .enumerate()
+            .skip(first_day)
+            .take(days)
         {
             let mut cells = vec![Span::styled(format!("{label}  "), c("muted"))];
             for j in first..first + visible {
                 let ix = (j * 7 + day).checked_sub(pad);
                 let cell = if let Some(i) = ix
-                    && let Some((_, _, level)) = g.cells.get(i)
+                    && let Some((_, _, intensity)) = g.cells.get(i)
                 {
                     if i == selected {
                         Span::styled("◆", c("pink")).bold()
                     } else {
-                        Span::styled("■", GREEN[(*level as usize).min(4)])
+                        activity_mark(*intensity)
                     }
                 } else {
                     Span::raw(" ")
@@ -108,10 +86,12 @@ fn chart(f: &mut Frame, r: Rect, a: &App, g: &garden::Garden) {
                     cells.push(Span::raw(" "))
                 }
             }
-            line(f, r, y + 1 + day as u16, Line::from(cells))
+            line(f, r, y + 1 + (day - first_day) as u16, Line::from(cells))
         }
     }
+    ((bands - 1) * 9 + 1 + days) as u16
 }
+
 pub(super) fn draw(f: &mut Frame, a: &App, r: Rect, g: &garden::Garden) {
     let c = |k| a.cfg.color(k);
     let h = r.height;
@@ -163,24 +143,16 @@ pub(super) fn draw(f: &mut Frame, a: &App, r: Rect, g: &garden::Garden) {
         );
     }
     let start = top + 1 + u16::from(card_h >= 15 && !a.full);
-    let chart_h = if a.full {
-        card_h.saturating_sub(start + 1)
-    } else {
-        8
-    };
-    let area = Rect::new(
-        inner.x,
-        inner.y + start,
-        inner.width,
-        chart_h.min(card.height.saturating_sub(start)),
-    );
+    let available = card_h.saturating_sub(start + 1);
+    let chart_h = if a.full { available } else { available.min(8) };
+    let area = Rect::new(inner.x, inner.y + start, inner.width, chart_h);
     let bars = area.width >= 90;
     let bw = if bars { 26 } else { 0 };
     let view = Rect {
         width: area.width - bw,
         ..area
     };
-    chart(f, view, a, g);
+    let used = chart(f, view, a, g);
     if bars {
         let b = Rect::new(view.right(), view.y, 26, area.height);
         line(f, b, 0, Line::styled("Last 7 days", c("lavender")).bold());
@@ -197,27 +169,33 @@ pub(super) fn draw(f: &mut Frame, a: &App, r: Rect, g: &garden::Garden) {
                 (i + 1) as u16,
                 Line::from(vec![
                     Span::styled(format!("{}  ", day.format("%a")), c("muted")),
-                    Span::styled(format!("{bar:14}"), GREEN[(*l as usize).min(4)]),
+                    Span::styled(format!("{bar:14}"), level(*l).1),
                     Span::styled(format!("{n:>5}"), c("text")),
                 ]),
             )
         }
     }
     let y = start
-        + (if a.full && inner.width >= 59 {
-            8
-        } else {
-            chart_h
-        })
+        + used.max(if bars { chart_h.min(8) } else { 0 })
         + u16::from(card_h >= 16 && !a.full);
     let mut selection =
         vec![Span::styled(format!("◆ {date}   {count} contributions"), c("pink")).bold()];
-    if inner.width >= 65 {
-        selection.push(Span::styled("     Less  ", c("muted")));
-        for color in GREEN {
-            selection.push(Span::styled("■ ", color))
+    if inner.width >= 65 || selection[0].width() + 11 <= usize::from(inner.width) {
+        let labeled = inner.width >= 65;
+        selection.push(if labeled {
+            Span::styled("     0  ", c("muted"))
+        } else {
+            Span::raw("  ")
+        });
+        for (i, _) in LEVELS.iter().enumerate() {
+            if i > 0 {
+                selection.push(Span::raw(" "));
+            }
+            selection.push(activity_mark(i as u8));
         }
-        selection.push(Span::styled(" More", c("muted")));
+        if labeled {
+            selection.push(Span::styled("  High", c("muted")));
+        }
     }
     line(f, inner, y, Line::from(selection));
     let metrics = if g.year == 0 {

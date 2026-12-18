@@ -72,7 +72,9 @@ Pada 112 kolom ke atas tersedia tiga panel. Ukuran 64–111 kolom memakai dua pa
 
 ## Contribution Garden
 
-Hub langsung menampilkan heatmap saat profil terautentikasi atau tersimpan di cache. Dari Garden gunakan ←/→ untuk berpindah minggu, ↑/↓ untuk hari, Home/End untuk awal dan akhir rentang. Tekan Enter untuk memuat aktivitas hari itu. Gunakan Y lalu tahun dan Enter. Angka 0 mengembalikan rentang berjalan. Tekan w untuk memperluas kalender pada split sempit, r untuk menyegarkan dan j untuk memilih kartu workspace. Gunakan h untuk membuka sidebar. Lima tingkat hijau mengikuti GitHub. Simbol ◆ menandai tanggal pilihan. Rekor streak berlaku untuk rentang yang dimuat. Hari ini yang masih kosong mempertahankan streak kemarin.
+Hub langsung menampilkan heatmap saat profil terautentikasi atau tersimpan di cache. Titik `·` menandai hari tanpa kontribusi. Empat tingkat aktivitas GitHub memakai warna hijau dan simbol yang makin tinggi `▂ ▄ ▆ █`. Simbol ◆ menandai tanggal pilihan. Tampilan ini diuji dengan Rosé Pine Moon dan `minimum-contrast = 3` di Ghostty.
+
+Dari Garden gunakan ←/→ untuk berpindah minggu, ↑/↓ untuk hari, Home/End untuk awal dan akhir rentang. Tekan Enter untuk memuat aktivitas hari itu. Gunakan Y lalu tahun dan Enter. Angka 0 mengembalikan rentang berjalan. Tekan w untuk memperluas kalender. Jika split terlalu pendek untuk seluruh rentang, kalender mengikuti minggu yang dipilih. Tekan r untuk menyegarkan, j untuk memilih kartu workspace, dan h untuk membuka sidebar. Rekor streak berlaku untuk rentang yang dimuat. Hari ini yang masih kosong mempertahankan streak kemarin.
 
 [Garden di split sempit](screenshots/garden-small.png) · [Pengukuran dan perbandingan dengan profil publik](BENCHMARK.md)
 

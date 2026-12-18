@@ -1,4 +1,5 @@
 """Isolated tmux integration. No GitHub credentials, network, or actual remote writes."""
+from datetime import date, timedelta
 import json
 import os
 from pathlib import Path
@@ -49,7 +50,10 @@ elif '/workflows?' in a[1]:
     print('{"workflows":[{"id":9,"name":"Check","state":"active"}]}')
 elif a[1].startswith('notifications'):
     print('[{"id":"456","unread":true,"repository":{"full_name":"cat/test"},"subject":{"title":"Hello","type":"Issue","url":"https://api.github.com/repos/cat/test/issues/42"},"reason":"mention"}]')
-elif a[1]=='graphql': sys.exit(1)
+elif a[1]=='graphql':
+    calendar = home/'calendar.json'
+    if not calendar.exists(): sys.exit(1)
+    print(calendar.read_text())
 elif a[1]=='user': print('{"login":"cat"}')
 else: print('[]')
 '''
@@ -191,6 +195,42 @@ def run(home):
     see('@other')
     quit_app()
     print('OK · mocked issue, comment, PR, review, account guard, tracking, actions, inbox and switch')
+
+    levels = ("NONE", "FIRST_QUARTILE", "SECOND_QUARTILE", "THIRD_QUARTILE", "FOURTH_QUARTILE")
+    days = [dict(date=(date(2025, 1, 1) + timedelta(days=i)).isoformat(),
+                 contributionCount=i % 5, contributionLevel=levels[i % 5])
+            for i in range(365)]
+    calendar = dict(totalContributions=730,
+                    weeks=[dict(contributionDays=days[i:i+7]) for i in range(0, len(days), 7)])
+    config.write_text('username="cat"')
+    (home/'user').write_text('cat')
+    (home/'calendar.json').write_text(json.dumps(dict(data=dict(viewer=dict(
+        login='cat', contributionsCollection=dict(contributionCalendar=calendar))))))
+    start('hub')
+    see('730 contributions')
+    quit_app()
+    start('hub', '--offline')
+
+    def marks():
+        chart = [line for line in screen().splitlines()
+                 if line.lstrip().startswith(('Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'))]
+        assert chart and any('◆' in line for line in chart), chart
+        assert set('·▂▄▆█').issubset(''.join(chart)), chart
+
+    see('◆ 2025-12-31   4 contributions')
+    marks()
+    tm('resize-window', '-x', '46', '-y', '15')
+    press('w')
+    marks()
+    press('Left', 'Up')
+    see('◆ 2025-12-23   1 contributions')
+    marks()
+    tm('resize-window', '-x', '30', '-y', '10')
+    press('End')
+    see('◆ 2025-12-31')
+    marks()
+    quit_app()
+    print('OK · Garden glyphs, selection, resize and navigation from offline cache')
 
 
 if __name__ == '__main__':
