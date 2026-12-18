@@ -152,17 +152,21 @@ fn preview(f: &mut Frame, a: &mut App, r: Rect) {
         Line::styled(item.title.as_str(), c("text")).bold(),
         Line::default(),
     ];
-    for s in item.body.lines() {
-        let k = if s.contains(['░', '▒', '▓', '█']) {
-            "green"
-        } else if s.starts_with('-') || s.contains("##[error]") {
-            "pink"
-        } else if s.starts_with('+') {
-            "green"
-        } else {
-            "text"
-        };
-        lines.push(Line::styled(s, c(k)))
+    if a.reader.active() {
+        lines.extend(a.reader.doc.lines.iter().cloned());
+    } else {
+        for s in item.body.lines() {
+            let k = if s.contains(['░', '▒', '▓', '█']) {
+                "green"
+            } else if s.starts_with('-') || s.contains("##[error]") {
+                "pink"
+            } else if s.starts_with('+') {
+                "green"
+            } else {
+                "text"
+            };
+            lines.push(Line::styled(s, c(k)))
+        }
     }
     let text = Paragraph::new(lines).wrap(Wrap { trim: false });
     a.max_scroll = text
@@ -265,7 +269,7 @@ pub fn draw(f: &mut Frame, a: &mut App) {
     );
     let hint = match a.focus {
         0 => "Enter select   j/k move   : commands   ? help   q quit",
-        2 => "j/k scroll   Esc back   ? help   q quit",
+        2 => "j/k scroll   i links & images   Esc back   ? help   q quit",
         _ if a.garden().is_some() && a.pos == 0 => {
             "←→ week   ↑↓ day   Y year   w expand   Enter activity   j workspace   r refresh   h menu   ? help"
         }
@@ -351,6 +355,7 @@ pub fn draw(f: &mut Frame, a: &mut App) {
         let h = (r.height - 2).min(if a.dialog == "Help" { 16 } else { 8 });
         let pop = Rect::new((r.width - w) / 2, (r.height - h) / 2, w, h);
         let msg=match a.dialog.as_str(){
+ "Links"=>a.reader.choice().map(|(url,image)|format!("Open link    {}/{}    j/k select   Esc back\n{}\n\n{url}",a.reader.link+1,a.reader.doc.links.len(),if *image{"Enter · request image with kitten icat"}else{"Ctrl+click Open link in a compatible terminal"})).unwrap_or_default(),
  "Help"=>"1–8  modules    h/l  panels    j/k  move    Tab  cycle\nEnter  open    Esc  back    q  quit\n/  filter    r  refresh    :  commands\nLocal Git   v editor   Enter Alpaca Mode   L LazyGit\nLazyGit   F2 Hub   F3 repos   F4 issues   F5 PRs   F6 Actions\nO open repo   S GitHub search    f favorite    F favorites\ns stars    t track owner/repo#number    T tracked\nA switch gh account   n create issue or PR   c comment\nV review   M merge   C checkout   w monitor   D download".to_string(),
  "Year · 0 rolling"=>format!("{}▏\n\n{}   ·   0 rolling",a.input,a.status),
  "Commands"=>format!("{}▏\n\nhub   feed   local   repos   issues   prs   actions   inbox",a.input),

@@ -99,7 +99,38 @@ pub(super) fn draw(f: &mut Frame, a: &mut App, r: Rect) {
                 options = nav
             }
         }
-        rows(f, a, options);
+        if options.width >= 72 && options.height >= 14 && a.cards.len() == 10 {
+            let cols = 2;
+            let width = options.width / cols;
+            for (index, item) in a.cards.iter().enumerate() {
+                let x = (index % 2) as u16 * width;
+                let y = (index / 2) as u16 * 3;
+                let area = Rect::new(options.x + x, options.y + y, width - 2, 2);
+                let active = index == a.pos;
+                f.render_widget(
+                    Block::default().bg(c(if active { "selected" } else { "card" })),
+                    area,
+                );
+                line(
+                    f,
+                    area,
+                    0,
+                    Line::styled(
+                        format!("{} {}", if active { "›" } else { " " }, item.title),
+                        c(if active { "pink" } else { "cyan" }),
+                    )
+                    .bold(),
+                );
+                line(
+                    f,
+                    area,
+                    1,
+                    Line::styled(format!("  {}", item.meta), c("muted")),
+                )
+            }
+        } else {
+            rows(f, a, options)
+        }
     } else if matches!(a.page.kind.as_str(), "tree" | "branches" | "tags") {
         rows(f, a, body)
     } else {
@@ -142,7 +173,7 @@ pub(super) fn draw(f: &mut Frame, a: &mut App, r: Rect) {
             let (owner, name) = item.title.split_once('/').unwrap_or(("", &item.title));
             let mut title = vec![];
             if !owner.is_empty() {
-                title.push(Span::styled(format!("{owner} / "), c("muted")))
+                title.push(Span::styled(format!("{owner}/"), c("muted")))
             }
             title.push(Span::styled(name, c("text")).bold());
             if let Some(info) = &item.project {

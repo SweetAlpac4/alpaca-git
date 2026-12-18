@@ -1,6 +1,7 @@
 mod api;
 mod garden;
 mod local;
+mod markdown;
 mod projects;
 mod read;
 mod ui;
@@ -80,6 +81,11 @@ impl Item {
     }
 }
 enum Message {
+    Styled(
+        (u64, usize),
+        Vec<(usize, Vec<ratatui::text::Line<'static>>)>,
+    ),
+    Picture(u64, api::Reply<Vec<u8>>),
     Sent(api::Reply<bool>),
     Identity(api::Reply<String>),
     Loaded(u64, Target, api::Reply<Vec<Item>>),
@@ -92,6 +98,7 @@ struct App {
     checking: bool,
     tx: mpsc::UnboundedSender<Message>,
     generation: u64,
+    reader: markdown::Reader,
     offset: usize,
     full: bool,
     warning: String,
@@ -342,6 +349,7 @@ impl App {
     }
     fn message(&mut self, m: Message) {
         match m {
+            Message::Styled(key, patches) => self.reader.apply(key, patches),
             Message::Sent(outcome) => {
                 self.sending = false;
                 match outcome {
@@ -545,6 +553,38 @@ impl App {
             }
             return Ok(None);
         }
+        if self.dialog == "Links" {
+            match k {
+                K::Esc => self.dialog.clear(),
+                K::Char('j') | K::Down => {
+                    self.reader.link =
+                        (self.reader.link + 1).min(self.reader.doc.links.len().saturating_sub(1))
+                }
+                K::Char('k') | K::Up => self.reader.link = self.reader.link.saturating_sub(1),
+                K::Enter => {
+                    if let Some((url, true)) = self.reader.choice() {
+                        self.dialog.clear();
+                        if self.offline {
+                            return Err("Offline".into());
+                        }
+                        let url = url.clone();
+                        let generation = self.generation;
+                        let api = self.api.clone();
+                        let page = self.page.clone();
+                        self.status = "Loading image…".into();
+                        let tx = self.tx.clone();
+                        self.job = Some(tokio::spawn(async move {
+                            let _ = tx.send(Message::Picture(
+                                generation,
+                                markdown::download(&url, &api, &page).await,
+                            ));
+                        }));
+                    }
+                }
+                _ => {}
+            }
+            return Ok(None);
+        }
         if !self.dialog.is_empty() {
             match k {
                 K::Esc => self.dialog.clear(),
@@ -596,6 +636,13 @@ impl App {
             K::Char('R') if projects::catalog(page) => return Ok(Some(Target::new("recent"))),
             K::Char('B') if projects::detail(page) => {
                 return Ok(Some(Target::new("branches").repo(&self.page.repo)));
+            }
+            K::Char('i') => {
+                if self.reader.doc.links.is_empty() {
+                    return Err("No links or images here".into());
+                }
+                self.reader.link = 0;
+                self.dialog("Links")
             }
             K::Char('A') => self.dialog("Switch gh account"),
             K::Char('b') if matches!(page, "readme" | "file" | "files") => {
@@ -860,6 +907,7 @@ pub fn launch() -> Result<()> {
             checking: !offline,
             job: None,
             generation: 0,
+            reader: markdown::Reader::default(),
             offset: 0,
             full: false,
             warning: String::new(),
@@ -900,14 +948,32 @@ async fn run(a: &mut App, mut rx: mpsc::UnboundedReceiver<Message>) -> Result<()
     let mut terminal = ratatui::try_init()?;
     let mut input = EventStream::new();
     while !a.quit {
-        terminal.draw(|f| ui::draw(f, a))?;
+        a.prepare();
+        let frame = terminal.draw(|f| ui::draw(f, a))?;
+        markdown::link_overlay(a, frame.area)?;
         let deadline = a.watch.unwrap_or_else(tokio::time::Instant::now);
         let cmd = tokio::select! {
         _=tokio::time::sleep_until(deadline),if a.watch.is_some()&&a.job.is_none()=>{
             a.period=(a.period*2).min(60);
             a.watch=Some(tokio::time::Instant::now()+Duration::from_secs(a.period));a.refresh();continue;
         },
-        Some(m)=rx.recv()=>{a.message(m);continue},
+        Some(m)=rx.recv()=>{
+            if let Message::Picture(g,result)=m{
+                if g==a.generation{
+                    a.job=None;
+                    match result{
+                        Err(e)=>a.status=e,
+                        Ok(data)=>{
+                            drop(input);ratatui::restore();
+                            let result=markdown::show_image(&data);
+                            terminal=ratatui::try_init()?;input=EventStream::new();
+                            a.status=result.err().map(|e|e.to_string()).unwrap_or_default();
+                        }
+                    }
+                }
+            }else{a.message(m)}
+            continue
+        },
         ev=poll_fn(|cx|std::pin::Pin::new(&mut input).poll_next(cx))=>match ev.transpose()?{
         None=>break,Some(Event::Key(k)) if k.kind!=KeyEventKind::Release=>{
         if k.modifiers.contains(KeyModifiers::CONTROL)&&k.code==K::Char('c'){break}
