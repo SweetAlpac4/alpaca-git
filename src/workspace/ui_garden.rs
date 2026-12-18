@@ -3,11 +3,11 @@ use chrono::{Datelike, Duration, Local};
 use ratatui::style::Color;
 // Distinct heights encode activity even when a terminal overrides the foreground.
 const LEVELS: [(&str, Color); 5] = [
-    (" ", Color::Reset),
-    ("▂", Color::Rgb(99, 170, 170)),
-    ("▄", Color::Rgb(114, 198, 168)),
-    ("▆", Color::Rgb(160, 224, 163)),
-    ("█", Color::Rgb(220, 247, 173)),
+    ("·", Color::Rgb(145, 140, 170)),
+    ("▁", Color::Rgb(99, 170, 170)),
+    ("▂", Color::Rgb(114, 198, 168)),
+    ("▃", Color::Rgb(160, 224, 163)),
+    ("▄", Color::Rgb(220, 247, 173)),
 ];
 
 fn level(index: u8) -> (&'static str, Color) {
@@ -24,6 +24,14 @@ fn chart(f: &mut Frame, r: Rect, a: &App, g: &garden::Garden) -> u16 {
         return 0;
     }
     let c = |k| a.cfg.color(k);
+    let card = c("card");
+    let header = c("selected");
+    let stripe = match (card, header) {
+        (Color::Rgb(r, g, b), Color::Rgb(hr, hg, hb)) => {
+            Color::Rgb(r.midpoint(hr), g.midpoint(hg), b.midpoint(hb))
+        }
+        _ => header,
+    };
     let pad = g.first().weekday().num_days_from_sunday() as usize;
     let n = (pad + g.cells.len()).div_ceil(7);
     let selected = g.index(a.offset);
@@ -45,22 +53,26 @@ fn chart(f: &mut Frame, r: Rect, a: &App, g: &garden::Garden) -> u16 {
         .saturating_sub(visible * bands);
     for band in 0..bands {
         let first = start + visible * band;
+        let columns = visible.min(n - first);
+        let data_width = columns * step;
+        let table = Rect {
+            width: (5 + data_width) as u16,
+            ..r
+        };
         let mut month = String::from("     ");
         let mut last = 0;
-        for j in 0..visible.min(n - first) {
+        for j in 0..columns {
             let i = (first + j) * 7;
             let date = g.first() + Duration::days(i as i64 - pad as i64);
-            if (date.day() <= 7 || j == 0)
-                && (last == 0 || j * step > last)
-                && j * step + 3 <= visible * step
-            {
-                month.push_str(&" ".repeat(j * step - last));
+            let label_at = (j * step).min(data_width.saturating_sub(3));
+            if (date.day() <= 7 || j == 0) && (last == 0 || label_at > last) && data_width >= 3 {
+                month.push_str(&" ".repeat(label_at - last));
                 month.push_str(&date.format("%b").to_string());
-                last = j * step + 3;
+                last = label_at + 3;
             }
         }
         let y = (band * 9) as u16;
-        line(f, r, y, Line::styled(month, c("muted")));
+        line(f, table, y, Line::styled(month, c("lavender")).bg(header));
         for (day, label) in ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
             .iter()
             .enumerate()
@@ -68,7 +80,7 @@ fn chart(f: &mut Frame, r: Rect, a: &App, g: &garden::Garden) -> u16 {
             .take(days)
         {
             let mut cells = vec![Span::styled(format!("{label}  "), c("muted"))];
-            for j in first..first + visible {
+            for j in first..first + columns {
                 let ix = (j * 7 + day).checked_sub(pad);
                 let cell = if let Some(i) = ix
                     && let Some((_, _, intensity)) = g.cells.get(i)
@@ -86,7 +98,12 @@ fn chart(f: &mut Frame, r: Rect, a: &App, g: &garden::Garden) -> u16 {
                     cells.push(Span::raw(" "))
                 }
             }
-            line(f, r, y + 1 + (day - first_day) as u16, Line::from(cells))
+            line(
+                f,
+                table,
+                y + 1 + (day - first_day) as u16,
+                Line::from(cells).bg(if day % 2 == 1 { stripe } else { card }),
+            );
         }
     }
     ((bands - 1) * 9 + 1 + days) as u16
@@ -185,10 +202,10 @@ pub(super) fn draw(f: &mut Frame, a: &App, r: Rect, g: &garden::Garden) {
         selection.push(if labeled {
             Span::styled("     0  ", c("muted"))
         } else {
-            Span::styled("  0 ", c("muted"))
+            Span::raw("  ")
         });
-        for i in 1..LEVELS.len() {
-            if i > 1 {
+        for i in 0..LEVELS.len() {
+            if i > 0 {
                 selection.push(Span::raw(" "));
             }
             selection.push(activity_mark(i as u8));

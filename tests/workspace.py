@@ -216,7 +216,7 @@ def run(home):
                  if line.lstrip().startswith(('Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'))]
         assert chart and any('◆' in line for line in chart), chart
         cells = ''.join(line.lstrip()[5:] for line in chart)
-        assert set('▂▄▆█').issubset(cells) and '·' not in cells, chart
+        assert set('·▁▂▃▄').issubset(cells) and '█' not in cells, chart
 
     see('◆ 2025-12-31   4 contributions')
     marks()
@@ -226,6 +226,7 @@ def run(home):
     press('End')
     tm('resize-window', '-x', '46', '-y', '15')
     press('w')
+    see('Dec')
     marks()
     press('Left', 'Up')
     see('◆ 2025-12-23   1 contributions')

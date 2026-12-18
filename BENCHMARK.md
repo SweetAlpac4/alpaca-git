@@ -17,7 +17,7 @@ Pada repo uji sementara yang sama, tekan L untuk memulai LazyGit. Median tiga pe
 
 ### Keterbacaan Garden di Ghostty
 
-Ghostty 1.4.0 dijalankan di Xvfb dengan konfigurasi aktif Rosé Pine Moon, shader statis, dan `minimum-contrast = 3`. Capture lebar 150×36 dan panel tmux 46×15 memakai salinan cache akun yang sama. Versi awal 4256232 menampilkan sel putih pada konfigurasi ini. Revisi c7119f1 memakai titik untuk hari kosong dan blok bertingkat untuk hari aktif. Capture terbaru menampilkan hari kosong sebagai latar kartu dan mempertahankan keempat warna blok aktif. Total 429 dan tanggal pilihan 18 Desember dengan 45 kontribusi terbaca pada kedua ukuran. Regresi tmux dengan data uji mencakup 126×31, 46×15, dan 30×10.
+Ghostty 1.4.0 dijalankan di Xvfb dengan konfigurasi aktif Rosé Pine Moon, shader statis, dan `minimum-contrast = 3`. Capture lebar 150×36 dan panel tmux 46×15 memakai salinan cache akun yang sama. Versi awal 4256232 menampilkan sel putih pada konfigurasi ini. Revisi c7119f1 memakai titik untuk hari kosong dan blok bertingkat untuk hari aktif. Revisi c167c7e sempat menghilangkan titik. Capture tabel terbaru mengembalikan titik dan memakai blok dengan tinggi 3, 5, 8, dan 11 piksel pada kedua ukuran. Regresi tmux dengan data uji mencakup 126×31, 46×15, dan 30×10.
 
 Benchmark Garden offline memakai salinan cache yang sama untuk kedua binary, PTY 137×34, dan tiga peluncuran per versi dalam urutan AB, BA, AB. Waktu siap diukur sampai judul kalender masuk ke PTY. Idle diukur selama lima detik per peluncuran.
 
@@ -36,6 +36,13 @@ Perbandingan ulang memakai salinan cache terbaru, dengan metode PTY dan urutan y
 | Sel kosong pada tingkat nol | 12,76 | 0,0 | 8780 | 5263 | 5448024 |
 
 Waktu siap berkisar 6,68–13,66 ms pada c7119f1 dan 6,97–14,10 ms pada revisi sel kosong. Median PSS bertambah 87 KiB dan tidak ada tick CPU idle yang terukur.
+
+Tabel berblok pendek diuji lagi dengan dua salinan executable terisolasi dan metode PTY yang sama.
+
+| Build | Median siap ms | CPU idle % | Median RSS KiB | Median PSS KiB | Ukuran byte |
+|---|---:|---:|---:|---:|---:|
+| c167c7e | 17,58 | 0,0 | 8672 | 5085 | 5448024 |
+| Tabel dengan blok pendek | 14,80 | 0,0 | 8624 | 5021 | 5448728 |
 
 ### Akurasi kalender
 
