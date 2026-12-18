@@ -57,3 +57,6 @@ Fondasi bc20fe3. Modul baca menambahkan heatmap 32 minggu dari contributionsColl
 
 ### Phase 3 · interaksi
 Reader di 65149ae. Editor lokal untuk issue, PR, komentar, review dan dispatch. Konfirmasi target, identitas ulang, switch akun, unduh, checkout, clone, mark read serta monitor adaptif atas permintaan. Sembilan tes Rust dan tests/workspace.py dengan gh tiruan lulus. Tidak mengirim operasi tulis untuk pengujian. Log lengkap mengikuti ketersediaan gh setelah job selesai. Berikutnya verifikasi cache, installer, capture terminal dan pengukuran.
+
+### Phase 4 · cache, perubahan ukuran terminal dan migrasi
+Interaksi fdaf096. Tambah cache indeks repos dan profil 30 hari dalam direktori 0700, dipisah per login. Abaikan hasil pemuatan lama, batasi riwayat dan koreksi seleksi saat jumlah kartu berubah. tests/workspace.py lulus di 126, 86, 45 dan 18 kolom termasuk penyekatan cache, pembuatan issue dan PR tiruan. Capture Ghostty aktual hub.png memakai sesi terisolasi dengan data profil aktif. Hash tree Feed sebelum migrasi dan c0f5f50 sama (27f6a38). Installer baru diuji dua kali di HOME sementara terhadap salinan database, dump SQLite identik setelah kedua entry point berjalan. Smoke Feed snapshot 30 entri lulus. Berikutnya dokumentasi dan penggantian modul restore setelah verifikasi remote.

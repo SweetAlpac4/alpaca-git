@@ -90,6 +90,7 @@ fn timeline(f: &mut Frame, a: &mut App, r: Rect) {
         );
         return;
     }
+    a.pos = a.pos.min(a.cards.len() - 1);
     let wrap = Wrap { trim: true };
     let height = |i: usize| {
         let item = &a.cards[i];

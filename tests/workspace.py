@@ -20,6 +20,8 @@ elif a[:2] == ['api','-X'] or a[:2] == ['auth','switch']:
     with (home/'sent').open('a') as f:
         print(json.dumps([a,sys.stdin.read()]),file=f)
     if a[0]=='auth': (home/'user').write_text(a[-1])
+elif a[1].startswith('user/repos'):
+    print('[{"full_name":"cat/work","description":"PRIVATE-BODY"}]')
 elif a[1].endswith('/issues/42'):
     print(json.dumps(dict(title='Review widgets',number=42,user={'login':'cat'},state='open',
           body='Sample text',repository_url='https://api.github.com/repos/cat/test')))
@@ -48,7 +50,7 @@ def run(home):
         command = shlex.join(['env','-i',f'HOME={home}',f'PATH={home}', 'TERM=tmux-256color',
             'LANG=C.UTF-8','EDITOR=edit',f'DRAFT={draft}', str(BINARY), *args])
         tm('new-session','-d','-x','126','-y','31','exec '+command)
-        see('Connected')
+        see('Offline') if '--offline' in args else see('Connected')
     def sent():
         return [json.loads(line) for line in (home/'sent').read_text().splitlines()]
     def confirm(key, endpoint, method):
@@ -62,6 +64,45 @@ def run(home):
         req=sent()[-1]
         assert req[0][2:4]==[method,endpoint],req
         return req[1]
+    (home/'.config/alpaca-git').mkdir(parents=True)
+    config=home/'.config/alpaca-git/config.toml'
+    config.write_text('username="cat"')
+    start('repos')
+    see('cat/work')
+    press('f')
+    see('Added favorite')
+    quit_app()
+    db=home/'.local/share/alpaca-git/workspace.sqlite3'
+    assert db.parent.stat().st_mode & 0o077 == 0
+    assert b'PRIVATE-BODY' not in db.read_bytes()
+    start('repos','--offline')
+    see('cat/work')
+    press('c')
+    see('Connect first')
+    tm('resize-window','-x','45','-y','15')
+    press('h')
+    see('Workspace')
+    press('l')
+    see('cat/work')
+    tm('resize-window','-x','18','-y','7')
+    see('Enlarge terminal')
+    tm('resize-window','-x','86','-y','24')
+    press('l')
+    see('cat/work')
+    quit_app()
+    config.write_text('username="other"')
+    start('repos','--offline')
+    assert 'cat/work' not in see('No items')
+    quit_app()
+    start("issues","--repo","cat/test", draft="Title\nDescription")
+    body=confirm('n','repos/cat/test/issues','POST')
+    assert json.loads(body)['title']=='Title'
+    quit_app()
+    start("prs","--repo","cat/test", draft="Title\nbranch\nmain\nDetails")
+    body=confirm('n','repos/cat/test/pulls','POST')
+    assert json.loads(body)['base']=='main'
+    quit_app()
+    (home/'sent').write_text('')
     start("issues","cat/test#42")
     see('Review widgets')
     press('X')

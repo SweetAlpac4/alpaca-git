@@ -19,7 +19,7 @@ const MODULES: [(&str, &str); 8] = [
     ("actions", "Actions"),
     ("inbox", "Inbox"),
 ];
-#[derive(Default, Clone, Debug, PartialEq)]
+#[derive(Default, Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 struct Target {
     kind: String,
     repo: String,
@@ -46,7 +46,7 @@ impl Target {
         self
     }
 }
-#[derive(Clone, Default)]
+#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 struct Item {
     title: String,
     meta: String,
@@ -71,7 +71,7 @@ impl Item {
 enum Message {
     Sent(api::Reply<bool>),
     Identity(api::Reply<String>),
-    Loaded(Target, api::Reply<Vec<Item>>),
+    Loaded(u64, Target, api::Reply<Vec<Item>>),
 }
 struct App {
     cfg: Config,
@@ -80,6 +80,8 @@ struct App {
     offline: bool,
     checking: bool,
     tx: mpsc::UnboundedSender<Message>,
+    generation: u64,
+    warning: String,
     job: Option<tokio::task::JoinHandle<()>>,
     page: Target,
     history: Vec<(Target, usize)>,
@@ -116,6 +118,9 @@ impl App {
     fn enter(&mut self, page: Target) {
         self.watch = None;
         if self.page != page {
+            if self.history.len() >= 64 {
+                self.history.remove(0);
+            }
             self.history.push((self.page.clone(), self.pos));
             self.page = page;
         }
@@ -206,7 +211,16 @@ impl App {
         }
         items
     }
+    fn viewer(&self) -> &str {
+        if self.api.account.is_empty() {
+            &self.api.public
+        } else {
+            &self.api.account
+        }
+    }
     fn refresh(&mut self) {
+        self.generation += 1;
+        let generation = self.generation;
         if let Some(job) = self.job.take() {
             job.abort()
         }
@@ -243,8 +257,22 @@ impl App {
         if matches!(self.page.kind.as_str(), "local" | "tracked" | "favorites") {
             return;
         }
+        let cached = (self.offline || !self.api.account.is_empty() || self.page.kind == "hub")
+            .then(|| self.store.cached(self.viewer(), &self.page.kind))
+            .flatten();
+        let has_cache = cached.is_some();
+        if let Some(mut cards) = cached {
+            cards.append(&mut self.cards);
+            self.cards = cards;
+            self.filter();
+        }
         if self.offline {
-            self.status = "Offline".into();
+            self.status = if has_cache {
+                "Offline · cached"
+            } else {
+                "Offline"
+            }
+            .into();
             return;
         }
         if self.checking {
@@ -257,7 +285,7 @@ impl App {
         self.status = "Loading…".into();
         self.job = Some(tokio::spawn(async move {
             let result = api.load(&t).await;
-            let _ = tx.send(Message::Loaded(t, result));
+            let _ = tx.send(Message::Loaded(generation, t, result));
         }));
     }
     fn message(&mut self, m: Message) {
@@ -286,14 +314,24 @@ impl App {
             }
             Message::Identity(id) => {
                 self.checking = false;
+                self.warning = id.as_ref().err().cloned().unwrap_or_default();
                 self.api.account = id.unwrap_or_default();
                 self.refresh()
             }
-            Message::Loaded(t, result) if self.page == t => {
+            Message::Loaded(g, t, result) if self.page == t && g == self.generation => {
                 self.job = None;
                 match result {
                     Ok(mut list) => {
-                        self.status = "Connected".into();
+                        self.status = if self.warning.is_empty() {
+                            "Connected".into()
+                        } else {
+                            format!("Connected · public · {}", self.warning)
+                        };
+                        if (!self.api.account.is_empty() || t.kind == "hub")
+                            && self.store.save_page(self.viewer(), &t.kind, &list).is_err()
+                        {
+                            self.status = "Connected · cache unavailable".into()
+                        }
                         if self.watch.is_some() {
                             if list.iter().any(|i| {
                                 i.meta.contains("in_progress")
@@ -339,6 +377,9 @@ impl App {
             self.refresh()
         } else if let Some((page, pos)) = self.history.pop() {
             self.page = page;
+            if let Some(i) = MODULES.iter().position(|(k, _)| *k == self.page.kind) {
+                self.side = i;
+            }
             self.pos = pos;
             self.first = 0;
             self.scroll = 0;
@@ -473,7 +514,9 @@ impl App {
             _ => "",
         };
         if !action.is_empty() {
-            if self.job.is_some() {
+            if self.job.is_some()
+                || (self.cards.is_empty() && matches!(page, "issue" | "pr" | "run"))
+            {
                 return Err("Wait until the target loads".into());
             }
             self.watch = None;
@@ -714,6 +757,8 @@ pub fn launch() -> Result<()> {
             offline,
             checking: !offline,
             job: None,
+            generation: 0,
+            warning: String::new(),
             page: Target::default(),
             history: vec![],
             cards: vec![],

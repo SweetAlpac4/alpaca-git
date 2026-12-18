@@ -83,7 +83,9 @@ impl Store {
             return Err("Invalid repository".into());
         }
         let db = Connection::open(dir.join("workspace.sqlite3"))?;
-        db.execute_batch("CREATE TABLE IF NOT EXISTS marks(kind TEXT,name TEXT,at INTEGER,PRIMARY KEY(kind,name));")?;
+        db.execute_batch("CREATE TABLE IF NOT EXISTS marks(kind TEXT,name TEXT,at INTEGER,PRIMARY KEY(kind,name));
+            CREATE TABLE IF NOT EXISTS pages(viewer TEXT, page TEXT, data TEXT, at INTEGER,
+            PRIMARY KEY(viewer,page));")?;
         let cwd = env::current_dir()?;
         let cwd = git(&cwd, &["rev-parse", "--show-toplevel"])
             .map(PathBuf::from)
@@ -94,6 +96,43 @@ impl Store {
             settings,
             cwd,
         })
+    }
+    // Store only profile and repository indexes. Never persist issue bodies, notifications or logs.
+    pub fn save_page(&self, viewer: &str, page: &str, cards: &[Item]) -> Result<()> {
+        if !matches!(page, "hub" | "repos" | "stars") {
+            return Ok(());
+        }
+        let mut safe = cards.to_vec();
+        if page != "hub" {
+            for card in &mut safe {
+                card.body.clear();
+            }
+        }
+        let data = serde_json::to_string(&safe)?;
+        if data.len() <= 131072 {
+            self.db.execute(
+                "INSERT OR REPLACE INTO pages VALUES(?,?,?,unixepoch())",
+                params![viewer, page, data],
+            )?;
+            self.db.execute(
+                "DELETE FROM pages WHERE at < unixepoch()-2592000 OR rowid NOT IN
+                (SELECT rowid FROM pages ORDER BY at DESC,rowid DESC LIMIT 24)",
+                [],
+            )?;
+        }
+        Ok(())
+    }
+    pub fn cached(&self, viewer: &str, page: &str) -> Option<Vec<Item>> {
+        let data: String = self
+            .db
+            .query_row(
+                "SELECT data FROM pages WHERE viewer=? AND page=?
+            AND at >= unixepoch()-2592000",
+                params![viewer, page],
+                |r| r.get(0),
+            )
+            .ok()?;
+        serde_json::from_str(&data).ok()
     }
     pub fn marked(&self, k: &str) -> Result<Vec<String>> {
         Ok(self
