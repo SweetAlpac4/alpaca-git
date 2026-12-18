@@ -7,12 +7,19 @@ browser = ["xdg-open"]
 mascot = true
 
 [theme]
-pink = "#eb9bb2"
-lavender = "#c4a7e7"
-cyan = "#9ccfd8"
-green = "#a8cfad"
-muted = "#908caa"
-text = "#e0def4"
+pink = "#efb3c3"
+lavender = "#cbbce7"
+cyan = "#a7cdd6"
+green = "#aed5c4"
+muted = "#b2aec6"
+summary = "#cec9de"
+text = "#e9e6f4"
+divider = "#504c66"
+card = "#2e2b42"
+selected = "#3b344f"
+accent = "#ca9db4"
+cat = "#f6bf91"
+ink = "#392d41"
 
 [keys]
 down = "j"

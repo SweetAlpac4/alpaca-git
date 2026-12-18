@@ -1,4 +1,5 @@
 mod app;
+mod cards;
 mod config;
 mod db;
 mod exchange;

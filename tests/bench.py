@@ -116,10 +116,12 @@ def main(home, server):
         assert p.wait(timeout=3) == 0
     print("name startup_ms cpu_pct rss_kib pss_kib refresh_rss_kib refresh_pss_kib bytes")
     commands = [[AF], nb]
+    if len(sys.argv) > 2:
+        commands.insert(0, [Path(sys.argv[2])])
     for _ in range(3):
         for cmd in commands:
             print(cmd[0].name, *measure(cmd, env), flush=True)
-        commands.reverse()
+        commands = commands[1:] + commands[:1]
 
 
 if __name__ == "__main__":

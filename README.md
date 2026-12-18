@@ -2,7 +2,9 @@
 
 Pembaca RSS, Atom dan aktivitas GitHub untuk terminal. Buka `alpaca-feed`, pilih kartu dengan `j` atau `k`, lalu tekan Enter untuk membaca. Tekan `a` dan masukkan URL feed untuk menambah sumber.
 
-[Lihat tampilan aktual di tmux](preview.txt) · [Benchmark Newsboat](BENCHMARK.md) · [Catatan implementasi](PROGRESS.md)
+![Alpaca Feed dengan kartu issue dan push di Ghostty](ghostty.png)
+
+[Tampilan sempit](ghostty-small.png) · [Teks dari tmux](preview.txt) · [Benchmark Newsboat](BENCHMARK.md) · [Catatan implementasi](PROGRESS.md)
 
 ## Instalasi
 
@@ -20,7 +22,9 @@ Untuk mencoba langsung dari folder ini gunakan `cargo run --locked --release`. J
 
 ## Membaca
 
-Di 112 kolom atau lebih, pustaka, timeline dan preview terlihat bersamaan. Pada lebar 64–111 kolom, Enter dari timeline membuka preview penuh. Di bawah 64 kolom gunakan `h` dari timeline untuk membuka pustaka. Ukuran minimum 25×8. Tema mempertahankan latar Ghostty dan tmux.
+Di 112 kolom atau lebih, pustaka, timeline dan preview terlihat bersamaan. Pada lebar 64–111 kolom, Enter dari timeline membuka preview penuh. Di bawah 64 kolom gunakan `h` dari timeline untuk membuka pustaka. Ukuran minimum 25×8. Kartu mengikuti lebar terminal. Judul panjang berpindah baris. Issue, pull request dan artikel menampilkan cuplikan hingga tiga baris. Push dan star menggunakan kartu ringkas. Jika tinggi terminal tidak cukup untuk seluruh judul, Enter membuka preview yang bisa digulir. Titik hijau menandai aktivitas yang belum dibaca. Tanda › dan garis merah muda mengikuti pilihan.
+
+Warna default mengikuti Rosé Pine Moon. Hanya kartu, dialog, dan maskot yang menggunakan latar berwarna. Ruang lain mengikuti transparansi terminal. Jika shell mengaktifkan NO_COLOR, coba `env -u NO_COLOR alpaca-feed` untuk melihat warna sekali tanpa mengubah konfigurasi shell.
 
 | Tombol | Tindakan |
 |---|---|
@@ -48,7 +52,7 @@ Sesuaikan lokasi file Newsboat, misalnya `~/.config/newsboat/urls`. Importer han
 
 ## Konfigurasi dan data
 
-Semua opsi punya nilai awal di [default.toml](default.toml). Buat `~/.config/alpaca-feed/config.toml` untuk mengubah sebagian opsi. Contoh berikut menonaktifkan maskot dan memindahkan tombol tambah.
+Semua opsi punya nilai awal di [default.toml](default.toml). Buat `~/.config/alpaca-feed/config.toml` untuk mengubah sebagian opsi. Contoh berikut menonaktifkan kucing oren dan memindahkan tombol tambah.
 
 ```toml
 mascot = false
@@ -78,4 +82,4 @@ python3 tests/smoke.py tests/github.atom
 
 Uji integrasi memakai Python 3.11+, server loopback dan socket tmux terpisah dengan HOME sementara. Fixture dua entri disederhanakan dari pola Atom publik. Lihat [benchmark](BENCHMARK.md) untuk mengukur dengan feed lengkap.
 
-Loop terminal ada di `main.rs`, interaksi dan antrean di `app.rs`, panel di `ui.rs`. HTTP memakai Reqwest dengan rustls dan dua worker Tokio. Parsing dijalankan di luar loop input. `parse.rs` memakai feed-rs, quick-xml untuk batas kedalaman XML dan html-escape untuk entitas. `exchange.rs` memakai kembali quick-xml untuk OPML. Chrono menangani tanggal lokal dan httpdate menangani Retry-After. `db.rs` memakai SQLite sistem melalui rusqlite. Fitur bawaan Ratatui dan Reqwest dinonaktifkan agar hanya backend dan protokol yang dipakai ikut dibangun.
+Loop terminal ada di `main.rs`, interaksi dan antrean di `app.rs`, panel di `ui.rs` dan pengukuran serta pengguliran kartu di `cards.rs`. Aplikasi menyimpan hasil rendering teks kartu yang terlihat dan maksimal satu tetangga di setiap sisi. Perubahan data dan ukuran terminal membatalkan cache tampilan. Tidak ada timer animasi. HTTP memakai Reqwest dengan rustls dan dua worker Tokio. Parsing dijalankan di luar loop input. `parse.rs` memakai feed-rs, quick-xml untuk batas kedalaman XML dan html-escape untuk entitas. `exchange.rs` memakai kembali quick-xml untuk OPML. Chrono menangani tanggal lokal dan httpdate menangani Retry-After. `db.rs` memakai SQLite sistem melalui rusqlite. Fitur bawaan Ratatui dan Reqwest dinonaktifkan agar hanya backend dan protokol yang dipakai ikut dibangun.

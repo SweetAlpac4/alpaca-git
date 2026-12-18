@@ -2,44 +2,63 @@
 
 Tiga pengulangan per program pada Intel N100 empat core, RAM 7.060.500 KiB, Ubuntu 26.04.1 LTS x86-64. Alpaca Feed 0.1.0 release dengan simbol di-strip, rustc 1.99.1 dan Newsboat 2.38.0 dari /usr/bin. Hasil berikut adalah median tiap kolom.
 
-| Metrik | Alpaca Feed | Newsboat |
-|---|---:|---:|
-| Startup dengan cache | 9,48 ms | 21,29 ms |
-| CPU idle, satu core | 0,0% | 0,0% |
-| RSS idle | 9.300 KiB | 17.760 KiB |
-| PSS idle | 5.785 KiB | 7.522 KiB |
-| RSS tertinggi teramati saat refresh | 10.684 KiB | 19.348 KiB |
-| PSS tertinggi teramati saat refresh | 6.903 KiB | 8.573 KiB |
-| Ukuran executable | 6.412.960 byte | 4.690.352 byte |
+| Metrik | Daftar lama | Kartu | Newsboat |
+|---|---:|---:|---:|
+| Startup dengan cache (ms) | 4,60 | 14,11 | 28,10 |
+| CPU idle (% satu core) | 0,0 | 0,0 | 0,0 |
+| RSS idle (KiB) | 8928 | 9468 | 17696 |
+| PSS idle (KiB) | 5341 | 5938 | 6670 |
+| RSS maksimum saat refresh (KiB) | 10200 | 10764 | 19392 |
+| PSS maksimum saat refresh (KiB) | 6358 | 7121 | 7821 |
+| Executable (byte) | 6412960 | 6437240 | 4690352 |
 
-PSS idle Alpaca Feed mencapai 5,65 MiB pada beban ini, di bawah sasaran 20 MiB. Startup dan penggunaan memori yang terukur lebih rendah dibandingkan Newsboat di sini. Executable Alpaca Feed lebih besar. Ukuran file mengecualikan pustaka dinamis dan data. Angka ini belum mewakili ribuan artikel, banyak feed, refresh berkala jangka panjang atau jaringan internet.
+PSS idle naik 597 KiB menjadi 5,80 MiB, masih di bawah sasaran 20 MiB. PSS tertinggi yang teramati saat refresh bertambah 763 KiB. Ukuran binary bertambah 24.280 byte. Pengukuran mencakup seluruh proses aplikasi. Angka tersebut tidak mengisolasi alokasi khusus kartu.
+
+Waktu startup lebih tinggi dalam tiga pengulangan ini. Karena hasil bervariasi, dilakukan uji tambahan dengan 20 peluncuran berurutan per versi dalam mode `--offline`, bergantian dengan urutan AB lalu BA. PTY, cache 30 entri dan penanda teks awal sama. Median versi lama 4,31 ms dan versi kartu 4,23 ms. Rentang masing-masing 3,50–8,04 ms dan 3,62–10,06 ms. Selisih startup pada tabel belum terbukti konsisten di kedua kondisi.
+
+## Respons navigasi
+
+[Skrip navigasi](tests/navigation.py) membuka kedua versi dengan `--offline` di PTY 137×34. Skrip mengirim 20 kali j dan 20 kali k per putaran selama lima putaran per proses. Empat peluncuran tiap versi menghasilkan 800 perpindahan, termasuk pengguliran. Waktu dihitung sejak pengiriman tombol hingga urutan akhir frame Ratatui terbaca di PTY. Skrip juga memeriksa tidak adanya output baru selama 250 ms setelah frame awal.
+
+| Waktu respons | Daftar lama | Kartu |
+|---|---:|---:|
+| Median | 0,896 ms | 0,815 ms |
+| Persentil 95 | 2,414 ms | 2,116 ms |
+
+Median dan persentil 95 membaik pada pengukuran akhir. Selisihnya kecil dan hasil percobaan bervariasi dengan beban mesin. Angka ini tidak mencakup biaya menggambar piksel oleh GPU. Sampel hanya memuat satu feed. Beban ribuan artikel dan banyak subscription belum diuji.
 
 ## Metode
 
-- [Skrip pengukuran](tests/bench.py) memakai satu salinan publik `https://github.com/SweetAlpac4.atom` berisi 30 entri, 115.522 byte. SHA-256 `143391e91b57ebd2bd51d45ac5c3e4c57dca89f941441259ad38df678f3b88ea`. Binary Alpaca Feed memiliki SHA-256 `1a6ac8e18a75bdb7b007f19341fe311888be38a75d1dc77a16f3e4e28900d826`.
-- Server HTTP loopback menunggu 200 ms dan mengirim respons penuh 200 yang sama. Cache masing-masing diisi sekali sebelum pengukuran. Kedua program berjalan bergantian, HOME sementara, PTY Linux 137×34, TERM=xterm-256color dan LANG=C.UTF-8. Ghostty dan tmux tidak masuk pengukuran proses. Uji tampilan tmux dilakukan terpisah.
+- [Skrip pengukuran](tests/bench.py) memakai satu salinan publik `https://github.com/SweetAlpac4.atom` berisi 30 entri, 115.522 byte. SHA-256 `143391e91b57ebd2bd51d45ac5c3e4c57dca89f941441259ad38df678f3b88ea`. Binary kartu memiliki SHA-256 `7a8f48d3d8f3ce0211038120cf1655b7fe1a9706b1f0301d93f537ccb2d32648`. Versi lama dari commit `000af2c` memiliki SHA-256 `1a6ac8e18a75bdb7b007f19341fe311888be38a75d1dc77a16f3e4e28900d826`.
+- Server HTTP loopback menunggu 200 ms dan mengirim respons penuh 200 yang sama. Cache masing-masing diisi sekali sebelum pengukuran. Tiga executable dijalankan bergantian dengan rotasi urutan dan cache yang sama untuk dua versi Alpaca Feed, HOME sementara, PTY Linux 137×34, TERM=xterm-256color dan LANG=C.UTF-8. Ghostty dan tmux tidak masuk pengukuran proses. Uji tampilan tmux dilakukan terpisah.
 - Startup dimulai sebelum Popen dan berakhir saat teks SweetAlpac4 pertama diterima dari PTY. Ini mengukur munculnya konten pertama di layar bawaan masing-masing, bukan selesainya rendering grafis. Alpaca Feed membuka timeline, Newsboat membuka daftar feed.
-- Setelah 0,5 detik, skrip membaca Rss dan Pss dari `/proc/<PID>/smaps_rollup`. Penggunaan CPU dihitung dari delta utime dan stime di `/proc/<PID>/stat` selama 5 detik. Kedua proses mencatat nol tick tambahan. Pada 100 tick/detik, resolusi pengukuran sekitar 0,2 poin persentase.
+- Setelah 0,5 detik, skrip membaca Rss dan Pss dari `/proc/<PID>/smaps_rollup`. Penggunaan CPU dihitung dari delta utime dan stime di `/proc/<PID>/stat` selama 5 detik. Ketiga proses mencatat nol tick tambahan. Pada 100 tick/detik, resolusi pengukuran sekitar 0,2 poin persentase.
 - Tombol R memicu satu permintaan per pengulangan. Selama satu detik, skrip membaca smaps_rollup berulang dengan jeda select maksimum 5 ms, mengambil maksimum tiap metrik lalu mengirim q dan memeriksa exit code. Lonjakan singkat bisa terlewat. Nilai PSS dapat berubah akibat pemakaian pustaka bersama oleh proses lain.
 
 ## Sampel mentah sesuai urutan
 
 | Program | ms | CPU % | RSS KiB | PSS KiB | RSS refresh KiB | PSS refresh KiB |
 |---|---:|---:|---:|---:|---:|---:|
-| Alpaca Feed | 9,48 | 0 | 9496 | 5916 | 10684 | 6903 |
-| Newsboat | 21,29 | 0 | 17760 | 7522 | 19432 | 8623 |
-| Newsboat | 26,07 | 0 | 17792 | 7523 | 19348 | 8508 |
-| Alpaca Feed | 6,18 | 0 | 9300 | 5785 | 10852 | 7152 |
-| Alpaca Feed | 9,89 | 0 | 9248 | 5728 | 10452 | 6741 |
-| Newsboat | 15,63 | 0 | 17720 | 7458 | 19340 | 8573 |
+| Daftar lama | 4,39 | 0,0 | 8928 | 5389 | 10216 | 6410 |
+| Kartu | 14,34 | 0,0 | 9632 | 6107 | 10892 | 7155 |
+| Newsboat | 18,53 | 0,0 | 17532 | 6866 | 19144 | 7873 |
+| Kartu | 7,08 | 0,0 | 9468 | 5938 | 10728 | 6947 |
+| Newsboat | 28,1 | 0,0 | 17756 | 6558 | 19392 | 7623 |
+| Daftar lama | 4,6 | 0,0 | 8936 | 5341 | 10200 | 6358 |
+| Newsboat | 31,5 | 0,0 | 17696 | 6670 | 19400 | 7821 |
+| Daftar lama | 5,6 | 0,0 | 8792 | 5225 | 10032 | 6311 |
+| Kartu | 14,11 | 0,0 | 9392 | 5934 | 10764 | 7121 |
 
 ## Mengulang
 
-Dari direktori aplikasi, siapkan Python 3.11+, Newsboat dan akses loopback. Salinan feed publik berubah dari waktu ke waktu. Bandingkan hash yang dicetak skrip. Untuk uji kecil yang konsisten tersedia `tests/github.atom` dengan dua entri.
+Gunakan Python 3.11+, Newsboat, loopback dan salinan executable lama. Simpan binary lama di luar folder target sebelum membangun versi kartu. Sampel GitHub berubah seiring waktu, periksa hash dan gunakan sedikitnya 21 aktivitas untuk uji navigasi.
 
 ```sh
 cargo build --release --locked
 sample=$(mktemp)
 curl -fsSL https://github.com/SweetAlpac4.atom -o "$sample"
-python3 tests/bench.py "$sample"
+python3 tests/navigation.py /tmp/af-pre-card "$sample"
+python3 tests/bench.py "$sample" /tmp/af-pre-card
 ```
+
+Tanpa binary lama, jalankan `python3 tests/bench.py "$sample"` untuk membandingkan versi saat ini dengan Newsboat.

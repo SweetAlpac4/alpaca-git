@@ -29,6 +29,7 @@ pub struct App {
     pub rows: Vec<Row>,
     pub view: usize,
     pub pos: usize,
+    pub viewport: crate::cards::Viewport,
     pub focus: u8,
     pub scroll: u16,
     pub max_scroll: u16,
@@ -54,6 +55,7 @@ impl App {
             rows: vec![],
             view: 0,
             pos: 0,
+            viewport: Default::default(),
             focus: LIST,
             scroll: 0,
             max_scroll: 0,
@@ -108,6 +110,7 @@ impl App {
             &self.search,
             &self.category,
         )?;
+        self.viewport.clear();
         if keep {
             if let Some(index) = self.rows.iter().position(|r| Some(r.id) == old) {
                 self.pos = index

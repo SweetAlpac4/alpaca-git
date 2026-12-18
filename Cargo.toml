@@ -21,3 +21,16 @@ httpdate = "1"
 [profile.release]
 strip = true
 opt-level = "s"
+
+# Optimize the render loop for speed while keeping the rest size-optimized.
+[profile.release.package.ratatui-core]
+opt-level = 3
+
+[profile.release.package.ratatui-widgets]
+opt-level = 3
+
+[profile.release.package.ratatui-crossterm]
+opt-level = 3
+
+[profile.release.package.crossterm]
+opt-level = 3
