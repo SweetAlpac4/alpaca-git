@@ -1,3 +1,45 @@
+# Contribution Garden, Local Git dan Repositories · 18 Desember 2026
+
+Pengukuran pada Intel N100 dan Ubuntu 26.04.1, release strip 5.449.448 byte. PTY 137×34, satu Alpaca aktif, idle lima detik per putaran. RSS dan PSS dari /proc/PID/smaps_rollup. CPU dari tick utime dan stime. Median tiga putaran, kecuali baris dengan keterangan satu sampel. Waktu mencakup peluncuran proses dan pengiriman teks ke PTY.
+
+| Tampilan | Siap ms | CPU idle % | RSS idle KiB | PSS idle KiB | Puncak PSS teramati KiB |
+|---|---:|---:|---:|---:|---:|
+| Garden dari cache offline | 12,59 | 0,0 | 8780 | 5197 | 5197 |
+| Garden pertama via gh, satu sampel | 1555,61 | 0,0 | 9168 | 5678 | 5678 |
+| Alpaca Mode | 22,12 | 0,0 | 8628 | 5038 | 5038 |
+| Detail repo lalu README | 1981,52 | 0,0 | 9284 | 5673 | 5673 |
+
+Garden dihitung sampai judul kalender, Local sampai Recent commits di repo uji empat commit dengan dua perubahan. Pada baris repo, waktu sampai Latest commit, lalu j dan Enter membuka README. Memori diukur hingga dokumen terbaca dan setelah bat selesai. Waktu jaringan bergantung pada GitHub. Startup Garden offline berkisar 10,78–14,87 ms, Local 19,48–35,87 ms. Selisih Garden dari Hub offline terdahulu sekitar +0,49 MiB PSS. Versi sebelum koreksi tombol q saat refresh dipakai untuk tabel di atas. Ukuran binary tetap sama setelah koreksi. Putaran yang berbarengan dengan capture layar tidak dipakai karena berbagi halaman memori. Puncak bersifat sampel. Subproses gh, Git, bat dan renderer gambar tidak termasuk. Tes memastikan tidak ada anak saat idle. Tidak ada tick CPU terukur dalam lima detik, sehingga tidak membuktikan CPU selalu nol.
+
+### Advanced Mode
+
+Pada repo uji sementara yang sama, tekan L untuk memulai LazyGit. Median tiga pengukuran LazyGit 28.788 KiB RSS, 26.708 KiB PSS dan 0,0% CPU idle. Proses Alpaca Mode yang menunggu memakai 8.764 KiB RSS dan 5.093 KiB PSS. Setelah q, alat uji menunggu pembacaan ulang repo selesai sebelum menutup Alpaca Mode. Ketiga putaran kembali dan keluar tanpa proses tersisa.
+
+### Akurasi kalender
+
+Sampel 18 Desember pukul 23 WIB. GraphQL viewer dan [profil publik](https://github.com/SweetAlpac4) sama-sama menampilkan total 414, 370 tanggal, 53 pekan dan 370 tingkat warna yang sama. Sebanyak 366 hitungan harian sama persis. Pada 4, 6, 8 dan 9 Desember, GraphQL melaporkan 5, 17, 6 dan 15 sedangkan profil publik 6, 16, 7 dan 14. Kueri terpisah untuk setiap tanggal mengonfirmasi hasil GraphQL. Penetapan rentang UTC eksplisit tidak mengubah selisihnya. Penyebab perbedaan belum diketahui. Garden memakai data GraphQL. Detail 18 Desember menunjukkan 30, sama dengan sel kalender. Statistik saat capture menunjukkan 65 pada minggu berjalan, 210 bulan berjalan serta streak aktif dan terpanjang 26 hari dalam rentang itu.
+
+### Reproduksi
+
+```sh
+cargo build --release --locked --bins
+python3 tests/workstation_bench.py --online
+python3 tests/hub_bench.py --online
+```
+
+Gunakan akun yang dapat membaca SweetAlpac4/alpaca-git untuk benchmark README. Tanpa --online, pengukuran tidak memakai jaringan. Untuk membandingkan sendiri, simpan hasil GraphQL dan profil yang diambil berdekatan di direktori privat sementara.
+
+```sh
+tmp=$(mktemp -d)
+gh api graphql -f query='query{viewer{contributionsCollection{contributionCalendar{totalContributions weeks{contributionDays{date contributionCount contributionLevel}}}}}}' >"$tmp/calendar.json"
+curl -fsSL "https://github.com/users/$(gh api user --jq .login)/contributions" >"$tmp/profile.html"
+python3 tests/calendar_check.py "$tmp/calendar.json" "$tmp/profile.html"
+```
+
+Opsi --strict menuntut setiap jumlah dan level sama. Perbandingan publik bisa berbeda dari akses privat. Fixture pengujian dan hasil nyata selalu dipisahkan.
+
+---
+
 # Alpaca Git · 18 Desember 2026
 
 Pengukuran lokal pada Intel N100, Ubuntu 26.04.1, empat core dan RAM sekitar 7 GiB. Kedua binary release di-strip. Median tiga putaran per kolom dalam PTY Linux 137×34. Waktu awal dihitung sampai tulisan Workspace pertama. Hasil jaringan masuk kemudian. CPU dihitung dari selisih tick /proc/PID/stat selama lima detik, RSS dan PSS dari /proc/PID/smaps_rollup. Nilai 0,0% berarti tidak ada tick CPU yang terukur selama jendela tersebut.

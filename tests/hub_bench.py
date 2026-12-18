@@ -23,7 +23,7 @@ def children(pid):
 
 def hub(env, online):
     with terminal([AG]+([] if online else ["--offline"]), env) as (p, fd, start):
-        wait_for(fd, b"Workspace")
+        wait_for(fd, b"Alpaca")
         ms = round(1000*(clock()-start), 2)
         if online:
             end = clock()+55
@@ -43,6 +43,8 @@ def hub(env, online):
 
 def local(env):
     with terminal(["setsid","-c", AG, "local", "--offline"], env) as (p, fd, _):
+        wait_for(fd, b"Recent commits")
+        os.write(fd,b"L")
         end = clock()+2
         while clock() < end:
             if select.select([fd], [], [], .1)[0]:
@@ -51,7 +53,21 @@ def local(env):
         assert Path(f"/proc/{child}/comm").read_text().strip() == "lazygit"
         print("lazygit", *idle(child, fd), "wrapper", *memory(p.pid), flush=True)
         os.write(fd, b"q")
-        assert p.wait(timeout=4) == 0 and not Path(f"/proc/{child}").exists()
+        wait_for(fd,b"Recent commits")
+        # The previous cards become visible before the async post-LazyGit status returns.
+        while select.select([fd], [], [], .20)[0]:
+            os.read(fd,65536)
+        assert not Path(f"/proc/{child}").exists() and not children(p.pid)
+        os.write(fd,b"q")
+        # Keep draining frames as the terminal switches back and refreshes the worktree.
+        end = clock()+4
+        while p.poll() is None and clock()<end:
+            if select.select([fd], [], [], .1)[0]:
+                try:
+                    os.read(fd,65536)
+                except OSError:
+                    break
+        assert p.wait(timeout=1)==0
 
 
 def auth():
