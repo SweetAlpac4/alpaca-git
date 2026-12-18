@@ -1,8 +1,10 @@
 mod app;
+mod brand;
 mod cards;
 mod config;
 mod db;
 mod exchange;
+mod http;
 mod net;
 mod parse;
 mod ui;

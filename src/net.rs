@@ -1,9 +1,10 @@
+pub use crate::http::client;
 use crate::{
     db::Feed,
     parse::{self, Article},
 };
 use reqwest::{Client, header::*};
-use std::time::{Duration, SystemTime};
+use std::time::SystemTime;
 
 pub struct Update {
     pub data: Option<(String, Vec<Article>)>,
@@ -89,12 +90,4 @@ pub async fn fetch(client: &Client, feed: &Feed) -> Result<Update, Failure> {
             .ok_or_else(|| fail("Parsing error"))?,
     );
     Ok(update)
-}
-
-pub fn client() -> reqwest::Result<Client> {
-    Client::builder()
-        .user_agent("Alpaca-Feed/0.1")
-        .timeout(Duration::from_secs(20))
-        .pool_max_idle_per_host(1)
-        .build()
 }

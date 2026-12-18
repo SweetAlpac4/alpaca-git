@@ -48,3 +48,6 @@ Inspeksi ~/backup di 7d25254, main bersih dua commit lokal di atas origin. git s
 
 ### Fondasi · migrasi terverifikasi
 3393cb5 memulai repo independen. Repo privat SweetAlpac4/alpaca-git diverifikasi lalu main di-push tanpa force. Build terkunci, 7 tes Rust dan smoke tmux di HOME sementara berhasil sebelum integrasi diubah. SHA-256 database asli identik. Keputusan reuse dan sumber dicatat di ARCHITECTURE.md.
+
+### Phase 1 · Hub dan Local Git
+88a937e mencatat pilihan reuse dan profil LazyGit. Dua binary berbagi pembuat HTTP, konfigurasi, maskot dan tema. Hub memakai event stream dan hanya menjalankan gh ketika online. Uji tmux memuat profil akun aktif, membuka LazyGit 0.57 lewat modul 3, kembali ke Hub dan keluar. LazyGit dan Feed dijalankan di foreground. Belum mengganti instalasi atau restore. Berikutnya lengkapi rute GitHub baca dan pengujian kondisi offline.

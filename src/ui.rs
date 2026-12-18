@@ -356,18 +356,7 @@ pub fn render(f: &mut Frame, a: &mut App) {
     .areas(r);
     let art = a.cfg.mascot && tall && r.width >= 44;
     if art {
-        let fur = c("cat");
-        put(f, head, 0, Line::styled("  ◢◣▄◢◣", fur));
-        put(
-            f,
-            head,
-            1,
-            Line::from(vec![
-                Span::styled(" ≡", fur),
-                Span::styled(" •ω‹ ", Style::default().bg(fur).fg(c("ink")).bold()),
-                Span::styled("≡", fur),
-            ]),
-        );
+        crate::brand::cat(f, head, &a.cfg)
     }
     let status = if a.busy() {
         format!("Syncing  ·  {} left", a.pending())

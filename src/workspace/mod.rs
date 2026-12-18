@@ -1,0 +1,532 @@
+mod api;
+mod local;
+mod ui;
+use crate::{Result, config::Config};
+use crossterm::event::{Event, EventStream, KeyCode as K, KeyEventKind, KeyModifiers};
+use futures_core::Stream;
+use std::{env, future::poll_fn, path::PathBuf, process::Command, time::Duration};
+use tokio::sync::mpsc;
+
+const MODULES: [(&str, &str); 8] = [
+    ("hub", "Hub"),
+    ("feed", "Feed"),
+    ("local", "Local Git"),
+    ("repos", "Repositories"),
+    ("issues", "Issues"),
+    ("prs", "Pull requests"),
+    ("actions", "Actions"),
+    ("inbox", "Inbox"),
+];
+#[derive(Default, Clone, Debug, PartialEq)]
+struct Target {
+    kind: String,
+    repo: String,
+    id: u64,
+    path: String,
+}
+impl Target {
+    fn new(k: &str) -> Self {
+        Self {
+            kind: k.into(),
+            ..Self::default()
+        }
+    }
+    fn repo(mut self, r: &str) -> Self {
+        self.repo = r.into();
+        self
+    }
+    fn path(mut self, p: impl Into<String>) -> Self {
+        self.path = p.into();
+        self
+    }
+    fn id(mut self, n: u64) -> Self {
+        self.id = n;
+        self
+    }
+}
+#[derive(Clone, Default)]
+struct Item {
+    title: String,
+    meta: String,
+    body: String,
+    next: Target,
+}
+impl Item {
+    fn new(
+        title: impl Into<String>,
+        meta: impl Into<String>,
+        body: impl Into<String>,
+        next: Target,
+    ) -> Self {
+        Self {
+            title: title.into(),
+            meta: meta.into(),
+            body: body.into(),
+            next,
+        }
+    }
+}
+enum Message {
+    Identity(api::Reply<String>),
+    Loaded(Target, api::Reply<Vec<Item>>),
+}
+struct App {
+    cfg: Config,
+    store: local::Store,
+    api: api::Api,
+    offline: bool,
+    checking: bool,
+    tx: mpsc::UnboundedSender<Message>,
+    job: Option<tokio::task::JoinHandle<()>>,
+    page: Target,
+    history: Vec<(Target, usize)>,
+    cards: Vec<Item>,
+    pos: usize,
+    first: usize,
+    side: usize,
+    focus: u8,
+    scroll: u16,
+    max_scroll: u16,
+    status: String,
+    dialog: String,
+    input: String,
+    query: String,
+    quit: bool,
+}
+impl App {
+    fn selected(&self) -> Option<&Item> {
+        self.cards.get(self.pos)
+    }
+    fn module(&self, i: usize) -> Target {
+        let k = MODULES[i].0;
+        if matches!(k, "issues" | "prs" | "actions") {
+            Target::new(k).repo(&self.store.settings.repository)
+        } else {
+            Target::new(k)
+        }
+    }
+    fn enter(&mut self, page: Target) {
+        if self.page != page {
+            self.history.push((self.page.clone(), self.pos));
+            self.page = page;
+        }
+        self.focus = 1;
+        self.pos = 0;
+        self.first = 0;
+        self.scroll = 0;
+        self.query.clear();
+        self.refresh();
+    }
+    fn home(&self) -> Vec<Item> {
+        let mut items = vec![];
+        if !self.store.settings.repository.is_empty() {
+            let r = &self.store.settings.repository;
+            items.push(Item::new(
+                r,
+                "Current repository",
+                "Browse issues, pull requests and automation.",
+                Target::new("repo").repo(r),
+            ));
+        }
+        for r in self
+            .store
+            .marked("favorite")
+            .unwrap_or_default()
+            .iter()
+            .take(3)
+        {
+            items.push(Item::new(
+                r,
+                "★  Favorite",
+                "Open repository",
+                Target::new("repo").repo(r),
+            ))
+        }
+        for p in self
+            .store
+            .marked("recent")
+            .unwrap_or_default()
+            .iter()
+            .take(3)
+        {
+            items.push(Item::new(
+                PathBuf::from(p)
+                    .file_name()
+                    .unwrap_or_default()
+                    .to_string_lossy(),
+                "Recent worktree",
+                p,
+                Target::new("git").path(p),
+            ))
+        }
+        for i in [1, 2, 3, 4, 5, 6, 7] {
+            items.push(Item::new(
+                MODULES[i].1,
+                "Workspace",
+                [
+                    "",
+                    "Activity cards and subscriptions",
+                    "Stage, commit and manage branches",
+                    "Browse your projects",
+                    "Read issues",
+                    "Review changes",
+                    "Inspect workflows",
+                    "Read notifications",
+                ][i],
+                self.module(i),
+            ))
+        }
+        items
+    }
+    fn refresh(&mut self) {
+        if let Some(job) = self.job.take() {
+            job.abort()
+        }
+        self.status.clear();
+        self.cards = match self.page.kind.as_str() {
+            "hub" => self.home(),
+            "local" => self.store.local_cards(),
+            _ => vec![],
+        };
+        if self.page.kind == "local" {
+            return;
+        }
+        if self.offline {
+            self.status = "Offline".into();
+            return;
+        }
+        if self.checking {
+            self.status = "Checking account…".into();
+            return;
+        }
+        let tx = self.tx.clone();
+        let t = self.page.clone();
+        let api = self.api.clone();
+        self.status = "Loading…".into();
+        self.job = Some(tokio::spawn(async move {
+            let result = api.load(&t).await;
+            let _ = tx.send(Message::Loaded(t, result));
+        }));
+    }
+    fn message(&mut self, m: Message) {
+        match m {
+            Message::Identity(id) => {
+                self.checking = false;
+                self.api.account = id.unwrap_or_default();
+                self.refresh()
+            }
+            Message::Loaded(t, result) if self.page == t => {
+                self.job = None;
+                match result {
+                    Ok(mut list) => {
+                        self.status = "Connected".into();
+                        if t.kind == "hub" {
+                            list.extend(self.home())
+                        }
+                        self.cards = list;
+                    }
+                    Err(e) => self.status = e,
+                }
+                self.filter();
+            }
+            _ => {}
+        }
+    }
+    fn filter(&mut self) {
+        let q = self.query.to_lowercase();
+        if !q.is_empty() {
+            self.cards.retain(|i| {
+                format!("{} {} {} {}", i.title, i.meta, i.body, i.next.repo)
+                    .to_lowercase()
+                    .contains(&q)
+            })
+        }
+        self.pos = self.pos.min(self.cards.len().saturating_sub(1));
+        self.first = self.first.min(self.pos)
+    }
+    fn back(&mut self) {
+        if self.focus != 1 {
+            self.focus = 1
+        } else if !self.query.is_empty() {
+            self.query.clear();
+            self.refresh()
+        } else if let Some((page, pos)) = self.history.pop() {
+            self.page = page;
+            self.pos = pos;
+            self.first = 0;
+            self.scroll = 0;
+            self.refresh()
+        } else {
+            self.focus = 0
+        }
+    }
+    fn dialog(&mut self, title: &str) {
+        self.dialog = title.into();
+        self.input.clear()
+    }
+    fn submit(&mut self) -> Result<Option<Target>> {
+        let v = self.input.trim().to_string();
+        match self.dialog.as_str() {
+            "Search" => {
+                self.query = v;
+                self.pos = 0;
+                self.refresh();
+                self.filter()
+            }
+            "Commands" => {
+                let i = MODULES
+                    .iter()
+                    .position(|(k, n)| k.starts_with(&v) || n.to_lowercase().starts_with(&v))
+                    .ok_or("Unknown module")?;
+                self.dialog.clear();
+                return Ok(Some(self.module(i)));
+            }
+            _ => {}
+        }
+        self.dialog.clear();
+        Ok(None)
+    }
+    fn key(&mut self, k: K) -> Result<Option<Target>> {
+        if !self.dialog.is_empty() {
+            match k {
+                K::Esc => self.dialog.clear(),
+                K::Enter => return self.submit(),
+                K::Char(c)
+                    if self.dialog != "Help" && !c.is_control() && self.input.len() < 256 =>
+                {
+                    self.input.push(c)
+                }
+                K::Backspace => {
+                    self.input.pop();
+                }
+                _ => {}
+            }
+            return Ok(None);
+        }
+        match k {
+            K::Char('q') => self.quit = true,
+            K::Esc => self.back(),
+            K::Tab => self.focus = (self.focus + 1) % 3,
+            K::Left | K::Char('h') => self.focus = self.focus.saturating_sub(1),
+            K::Right | K::Char('l') => self.focus = (self.focus + 1).min(2),
+            K::Char('j' | 'k') | K::Down | K::Up => {
+                let d = if matches!(k, K::Down | K::Char('j')) {
+                    1
+                } else {
+                    -1
+                };
+                match self.focus {
+                    0 => self.side = self.side.saturating_add_signed(d).min(7),
+                    1 => {
+                        self.pos = self
+                            .pos
+                            .saturating_add_signed(d)
+                            .min(self.cards.len().saturating_sub(1));
+                        self.scroll = 0
+                    }
+                    _ => {
+                        self.scroll = self
+                            .scroll
+                            .saturating_add_signed(d as i16)
+                            .min(self.max_scroll)
+                    }
+                }
+            }
+            K::Char('1'..='8') => {
+                if let K::Char(n) = k {
+                    return Ok(Some(self.module(n as usize - '1' as usize)));
+                }
+            }
+            K::Char('?') => self.dialog("Help"),
+            K::Char(':') => self.dialog("Commands"),
+            K::Char('/') => self.dialog("Search"),
+            K::Char('r') => self.refresh(),
+            K::Enter => {
+                if self.focus == 0 {
+                    return Ok(Some(self.module(self.side)));
+                }
+                if let Some(item) = self.selected() {
+                    if item.next.kind.is_empty() {
+                        self.focus = 2
+                    } else {
+                        return Ok(Some(item.next.clone()));
+                    }
+                }
+            }
+            K::Char('v') if self.page.kind == "local" => {
+                if let Some(row) = self.selected() {
+                    return Ok(Some(Target::new("vim").path(&row.next.path)));
+                }
+            }
+            _ => {}
+        }
+        Ok(None)
+    }
+    fn external(&mut self, t: Target) -> Result<()> {
+        match t.kind.as_str() {
+            "feed" => {
+                let mut cmd = Command::new(sibling("alpaca-feed")?);
+                if self.offline {
+                    cmd.arg("--offline");
+                }
+                cmd.status()?;
+            }
+            "git" => self.store.lazy(t.path.as_ref(), self.offline)?,
+            "vim" => {
+                Command::new("nvim").current_dir(t.path).arg(".").status()?;
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+}
+fn sibling(name: &str) -> Result<PathBuf> {
+    Ok(env::current_exe()?.with_file_name(name))
+}
+pub fn launch() -> Result<()> {
+    let mut args: Vec<_> = env::args().skip(1).collect();
+    if args
+        .first()
+        .is_some_and(|a| matches!(a.as_str(), "-h" | "--help"))
+    {
+        println!(
+            "alpaca-git [hub|feed|local|repos|issues|prs|actions|inbox] [--offline] [--repo OWNER/NAME]\nLocal accepts a worktree path. Press ? for help."
+        );
+        return Ok(());
+    }
+    let offline =
+        env::var_os("ALPACA_GIT_OFFLINE").is_some() || args.iter().any(|a| a == "--offline");
+    args.retain(|a| a != "--offline");
+    let repo = if let Some(i) = args.iter().position(|a| a == "--repo") {
+        args.remove(i);
+        if i >= args.len() {
+            return Err("Expected OWNER/NAME".into());
+        }
+        Some(args.remove(i))
+    } else {
+        None
+    };
+    let module = if args.is_empty() {
+        "hub".into()
+    } else {
+        args.remove(0)
+    };
+    if module == "feed" {
+        use std::os::unix::process::CommandExt;
+        let mut cmd = Command::new(sibling("alpaca-feed")?);
+        if offline {
+            cmd.arg("--offline");
+        }
+        return Err(cmd.args(args).exec().into());
+    }
+    let side = MODULES
+        .iter()
+        .position(|(k, _)| *k == module)
+        .ok_or("Use alpaca-git --help")?;
+    let (cfg, _) = Config::load()?;
+    let mut store = local::Store::new()?;
+    if let Some(r) = repo {
+        if !local::repo_name(&r) {
+            return Err("Expected OWNER/NAME".into());
+        }
+        store.settings.repository = r
+    } else if let Some(r) = local::origin(&store.cwd) {
+        store.settings.repository = r
+    }
+    if module == "local" {
+        let p = if args.is_empty() {
+            store.cwd.clone()
+        } else {
+            PathBuf::from(args.remove(0)).canonicalize()?
+        };
+        if p.join(".git").exists() {
+            return store.lazy(&p, offline);
+        }
+    }
+    if !args.is_empty() {
+        return Err("Unexpected arguments".into());
+    }
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?;
+    runtime.block_on(async {
+        let (tx, rx) = mpsc::unbounded_channel();
+        let public = if store.settings.username.is_empty() {
+            cfg.github_username.clone()
+        } else {
+            store.settings.username.clone()
+        };
+        let api = api::Api {
+            client: crate::http::client()?,
+            account: String::new(),
+            public,
+        };
+        let mut a = App {
+            api,
+            cfg,
+            store,
+            tx,
+            offline,
+            checking: !offline,
+            job: None,
+            page: Target::default(),
+            history: vec![],
+            cards: vec![],
+            pos: 0,
+            side,
+            first: 0,
+            focus: 1,
+            scroll: 0,
+            max_scroll: 0,
+            status: String::new(),
+            dialog: String::new(),
+            input: String::new(),
+            query: String::new(),
+            quit: false,
+        };
+        a.page = a.module(side);
+        a.refresh();
+        if !offline {
+            let tx = a.tx.clone();
+            tokio::spawn(async move {
+                let _ = tx.send(Message::Identity(api::identity().await));
+            });
+        }
+        let r = run(&mut a, rx).await;
+        ratatui::restore();
+        r
+    })
+}
+async fn run(a: &mut App, mut rx: mpsc::UnboundedReceiver<Message>) -> Result<()> {
+    let mut terminal = ratatui::try_init()?;
+    let mut input = EventStream::new();
+    while !a.quit {
+        terminal.draw(|f| ui::draw(f, a))?;
+        let cmd = tokio::select! {
+        Some(m)=rx.recv()=>{a.message(m);continue},
+        ev=poll_fn(|cx|std::pin::Pin::new(&mut input).poll_next(cx))=>match ev.transpose()?{
+        None=>break,Some(Event::Key(k)) if k.kind!=KeyEventKind::Release=>{
+        if k.modifiers.contains(KeyModifiers::CONTROL)&&k.code==K::Char('c'){break}
+        match a.key(k.code){Ok(v)=>v,Err(e)=>{a.status=e.to_string();None}}
+        },_=>None}
+        };
+        if let Some(t) = cmd {
+            if matches!(t.kind.as_str(), "git" | "vim" | "feed") {
+                drop(input);
+                ratatui::restore();
+                let r = a.external(t);
+                terminal = ratatui::try_init()?;
+                input = EventStream::new();
+                if let Err(e) = r {
+                    a.status = e.to_string()
+                }
+            } else {
+                if let Some(i) = MODULES.iter().position(|(k, _)| *k == t.kind) {
+                    a.side = i
+                }
+                a.enter(t);
+            }
+        }
+    }
+    Ok(())
+}
